@@ -16,6 +16,12 @@ LAYOUT: 900px以上は4列、それ以下は1列ずつ（上にパンくず）
 */
 :root{color-scheme:light dark;--bg:light-dark(#e9edf5,#070c1a);--win1:light-dark(#fff,#1b2b55);--win2:light-dark(#f3f5fa,#0e1834);--edge:light-dark(#8d9ab5,#9aa8c4);--ink:light-dark(#141c2e,#eef2fa);--mute:light-dark(#566079,#9aa6c0);--gold:light-dark(#9a6a00,#e8c36a);--on:light-dark(#2d5bd1,#4f7cf0);--off:light-dark(#dde2ec,#16203d);--bad:light-dark(#c0392b,#ff6b5b);--warn:light-dark(#b07800,#f0b84a);--line:light-dark(#d5dbe7,#26355f);--hi:light-dark(#fff5d6,#2b2a3a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* FF風：青いグラデーションのウィンドウに白い枠 */
+:root[data-theme=ff]{color-scheme:dark;--bg:#05070f;--win1:#3550b8;--win2:#0c1658;--edge:#e9edf6;--ink:#ffffff;--mute:#c4cdea;--gold:#ffd86b;--on:#5b86ff;--off:#1d2a7a;--bad:#ff7a6b;--warn:#ffc24a;--line:#4c61b8;--hi:#4a5fc8}
+:root[data-theme=ff] .win{border:2px solid var(--edge);border-radius:8px;box-shadow:inset 0 0 0 1px #0a103a,0 0 0 1px #0a103a,0 6px 18px #000a}
+:root[data-theme=ff] .ch h2,:root[data-theme=ff] .row .t,:root[data-theme=ff] h1{text-shadow:1px 1px 0 #0a1030}
+:root[data-theme=ff] .row.sel{background:linear-gradient(90deg,#6a7fe0,#3a4fb4)}
+:root[data-theme=ff] img.ic{background:#c3cce0}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
@@ -56,7 +62,7 @@ select,input[type=search]{font:16px "Noto Sans JP";min-height:40px;padding:0 10p
 .badge.z{background:var(--off);color:var(--mute)}
 .badge.w{background:var(--warn);color:light-dark(#fff,#1a1200)}
 .ic{display:inline-block;width:32px;height:32px;flex:none;image-rendering:pixelated;vertical-align:middle;margin-right:8px;border-radius:4px;background:var(--off)}
-img.ic{background:none}
+img.ic{background:light-dark(transparent,#c3cce0)}
 .ch h2 .ic{width:28px;height:28px}
 .gi{display:flex;align-items:center}
 .row .pos{font-size:12px;color:var(--mute);font-weight:700}
@@ -75,6 +81,11 @@ img.ic{background:none}
 .gear td{padding:4px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 .gear td:first-child{white-space:nowrap;color:var(--mute);width:3.5em;padding-right:4px}
 .gear tr.me td{background:var(--hi)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:0 14px;padding:4px 14px 8px;font-size:13px}
+.stats div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line);padding:2px 0}
+.stats b{font-variant-numeric:tabular-nums}
+.snote{padding:2px 14px;font-size:12px;color:var(--mute)}.snote .over{color:var(--bad);font-weight:700}
+.slist{margin:2px 0 8px;padding:0 14px 0 30px;font-size:12px;color:var(--mute)}
 .gear .w{color:var(--mute)}.gear .bad{color:var(--bad);font-weight:700}.gear .warn{color:var(--warn)}
 details.cfg{width:100%;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 .cfgrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin:8px 0}
@@ -113,7 +124,7 @@ details.foot{margin-top:16px;padding:12px 16px}summary{cursor:pointer;font-weigh
       <div class="cfgtools"><button class="btn pri" id="cfgSave">保存</button><label class="btn" for="cfgFile">設定ファイルを読み込む</label><input type="file" id="cfgFile" accept=".json,application/json"><button class="btn" id="cfgCopy">設定の中身をコピー</button></div>
       <p class="note" id="cfgMsg" aria-live="polite"></p>
     </details>
-    <div class="meta"><span id="msg" aria-live="polite"></span></div>
+    <div class="meta"><span id="msg" aria-live="polite"></span><label style="margin-left:auto">画面の色 <select id="theme" aria-label="画面の色"><option value="">自動（PCの設定に合わせる）</option><option value="light">明るい</option><option value="dark">暗い</option><option value="ff">FF風（青いウィンドウ）</option></select></label></div>
     <div class="meta"><span id="news" aria-live="polite" style="color:var(--gold);font-weight:700"></span></div>
   </div>
 
@@ -126,7 +137,7 @@ details.foot{margin-top:16px;padding:12px 16px}summary{cursor:pointer;font-weigh
     </section>
     <section class="win col" id="c2">
       <div class="ch"><h2><b>II</b><span id="h2">アイテム</span></h2>
-        <div class="tools"><label>並び順 <select id="sortSel" aria-label="並び順"><option value="game">ゲーム内と同じ</option><option value="use">使用状況順</option><option value="name">名前順</option></select></label><label><input type="checkbox" id="eqOnly" checked>装備品だけ</label><label><input type="checkbox" id="unOnly">未使用だけ</label><input type="search" id="q" placeholder="名前で絞り込み" aria-label="アイテム名で絞り込み"></div></div>
+        <div class="tools"><label id="lblChk" hidden>表示 <select id="chkSel" aria-label="点検の表示"><option value="all">すべてのセット</option><option value="bad">欠品あり</option><option value="warn">場所違い</option><option value="nomac">マクロなし</option></select></label><label id="lblSort">並び順 <select id="sortSel" aria-label="並び順"><option value="game">ゲーム内と同じ</option><option value="use">使用状況順</option><option value="name">名前順</option></select></label><label id="lblEq"><input type="checkbox" id="eqOnly" checked>装備品だけ</label><label id="lblUn"><input type="checkbox" id="unOnly">未使用だけ</label><input type="search" id="q" placeholder="名前で絞り込み" aria-label="アイテム名で絞り込み"></div></div>
       <div class="body" id="b2"></div>
     </section>
     <section class="win col" id="c3">
@@ -199,7 +210,7 @@ function parseTtl(buf,off,books){const u=new Uint8Array(buf);for(let i=0;i<20;i+
 const ITEMF=[4,5,6,7,8,9,0xD8FC,0xD8FB,0xD8FE,0xD8FF,0xD903,0xD8FD];
 const EQF=new Set([6,7,0xD8FC]);
 const ATF=0xD8F9,LINKF={C:0xD91E,Y:0xD91D,A:0xD8EF,J:0xD8F0};
-let ROMSTAMP='',ROMGET=null,LOC={},IPATH=[],ICONS={},iconStamp=null;
+let ROMSTAMP='',ROMGET=null,LOC={},IPATH=[],ICONS={},DESC={},iconStamp=null;
 function setNames(n,e,a){N=n;EQ=new Set(e);AT=a;BYNAME={};for(const k in N)(BYNAME[norm(N[k])]??=[]).push(+k)}
 function readCache(){try{return JSON.parse(localStorage.getItem('st-rom')||'null')}catch(e){return null}}
 function writeCache(o){try{localStorage.setItem('st-rom',JSON.stringify(o))}catch(e){}}
@@ -256,16 +267,58 @@ function decodeIcon(d,rec){
   icv??=document.createElement('canvas');icv.width=icv.height=32;const g=icv.getContext('2d'),im=g.createImageData(32,32),pal=o+40,px=pal+1024;
   for(let i=0;i<1024;i++){const c=pal+r[px+i]*4,q=((31-(i>>5))*32+(i&31))*4;im.data[q]=r[c+2];im.data[q+1]=r[c+1];im.data[q+2]=r[c];im.data[q+3]=Math.min(255,r[c+3]*2)}
   g.putImageData(im,0,0);return icv.toDataURL('image/png')}
+// 説明文（性能）：レコード先頭の文字列表の2番目
+function decodeDesc(d,rec){const base=rec*0x1400,n=0x280;if(base+n>d.length)return '';
+  const r=new Uint8Array(n);for(let j=0;j<n;j++){const x=d[base+j];r[j]=((x>>5)|(x<<3))&255}
+  const v=new DataView(r.buffer);
+  for(let t=4;t<n-12;t+=4){const c=v.getUint32(t,true);if(c>=1&&c<=10&&v.getUint32(t+4,true)===4+8*c){if(c<2)return '';const o=t+v.getUint32(t+12,true)+0x1c;return o<n?str(r,o,n-o):''}}
+  return ''}
+const PETP=new Set(['ペット','飛竜','召喚獣','アバター','オートマトン','羅盤']);
+function statTok(t){let m=/^防(\d+)$/.exec(t);if(m)return {name:'防',unit:'',val:+m[1]};
+  m=/^(.+?)([+\-])(\d+)(%?)$/.exec(t);if(m)return {name:m[1],unit:m[4],val:(m[2]==='-'?-1:1)*+m[3]};return null}
+function parseStats(desc){
+  const out={main:[],pet:[],cond:[],flags:[]};if(!desc||desc==='.')return out;
+  for(const raw of desc.split('\n')){const toks=raw.replace(/　/g,' ').trim().split(/\s+/).filter(Boolean);let who=null;
+    for(let i=0;i<toks.length;i++){let t=toks[i].replace(/[:：](?=[+\-]\d)/,'');
+      if(t==='.'||/^(Ｄ|D|隔)[+\-]?\d+$/.test(t))continue;
+      const m=/^([^:：]+)[:：](.*)$/.exec(t);
+      if(m){if(PETP.has(m[1])){who=m[1];t=m[2];if(!t)continue}
+        else{out.cond.push(toks.slice(i).join(' '));break}}
+      const s=statTok(t);
+      if(s){if(who)out.pet.push({...s,who});else out.main.push(s)}
+      else if(!/。$/.test(t))(who?out.cond:out.flags).push(who?`${who}:${t}`:t)}}
+  return out}
+const SORDER=['防','HP','MP','STR','DEX','VIT','AGI','INT','MND','CHR','命中','攻','飛命','飛攻','魔命','魔攻','回避','魔回避','魔防','ヘイスト','ストアTP','ダブルアタック','トリプルアタック','クアドラプルアタック','クリティカルヒット','ウェポンスキルのダメージ','ファストキャスト','被ダメージ','被物理ダメージ','被魔法ダメージ','敵対心','モクシャ','リフレシュ','リジェネ'];
+function statsHtml(s){
+  if(s.res.some(r=>DESC[r.id]==null&&LOC[r.id]))return '<div class="sec">性能の合計（素の値）</div><p class="empty">読み込み中…</p>';
+  const sum=new Map(),pet=new Map(),cond=[],flags=[];
+  const add=(m,k,x)=>{const key=k+'|'+x.unit,o=m.get(key)||{name:k,unit:x.unit,val:0};o.val+=x.val;m.set(key,o)};
+  for(const r of s.res){const p=parseStats(DESC[r.id]||'');for(const x of p.main)add(sum,x.name,x);for(const x of p.pet)add(pet,x.who+'：'+x.name,x);
+    for(const c of p.cond)cond.push(`${nm(r.id)}：${c}`);for(const f of p.flags)flags.push(`${nm(r.id)}：${f}`)}
+  if(!sum.size&&!pet.size&&!cond.length&&!flags.length)return '';
+  const rank=o=>{const i=SORDER.indexOf(o.name);return i<0?999:i};
+  const fmt=o=>o.name==='防'?String(o.val):(o.val>0?'+':'')+o.val+o.unit;
+  const grid=m=>`<div class="stats">${[...m.values()].sort((a,b)=>rank(a)-rank(b)).map(o=>`<div><span>${esc(o.name)}</span><b>${fmt(o)}</b></div>`).join('')}</div>`;
+  const g=k=>sum.get(k+'|%')?.val||0,notes=[];
+  if(sum.has('ヘイスト|%')){const h=g('ヘイスト');notes.push(`装備のヘイスト ${h}%（上限25%${h>25?'、<span class="over">超過</span>':''}）`)}
+  const dt=g('被ダメージ'),pd=g('被物理ダメージ'),md=g('被魔法ダメージ');
+  if(dt||pd)notes.push(`物理：被ダメージ＋被物理ダメージ ${dt+pd}%（上限-50%${dt+pd<-50?'、<span class="over">超過</span>':''}）`);
+  if(dt||md)notes.push(`魔法：被ダメージ＋被魔法ダメージ ${dt+md}%（上限-50%${dt+md<-50?'、<span class="over">超過</span>':''}）`);
+  return `<div class="sec">性能の合計（素の値）</div><p class="snote">オーグメント・セット効果・隠し効果・条件付きの効果は入っていません。武器のD値と隔は足していません。</p>`+
+    (sum.size?grid(sum):'')+notes.map(t=>`<p class="snote">${t}</p>`).join('')+
+    (pet.size?`<div class="sec">ペット・召喚獣などへの効果</div>${grid(pet)}`:'')+
+    (flags.length?`<div class="sec">数値のない効果</div><ul class="slist">${flags.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'')+
+    (cond.length?`<div class="sec">条件付きの効果（合計に入れていない）</div><ul class="slist">${cond.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'')}
 let iconBusy=false;
 async function ensureIcons(){
   if(iconBusy||!C||C.id==='sample'||!ROMSTAMP)return;iconBusy=true;
   try{
-    if(iconStamp!==ROMSTAMP){try{const all=await idbAll();if(all._stamp===ROMSTAMP+'|v2'){delete all._stamp;ICONS=all}else{ICONS={};await idbPut({_stamp:ROMSTAMP+'|v2'},true)}}catch(e){ICONS={}}iconStamp=ROMSTAMP}
+    if(iconStamp!==ROMSTAMP){try{const all=await idbAll();if(all._stamp===ROMSTAMP+'|v2'){delete all._stamp;ICONS={};DESC={};for(const k in all){if(k.startsWith('d:'))DESC[k.slice(2)]=all[k];else ICONS[k]=all[k]}}else{ICONS={};DESC={};await idbPut({_stamp:ROMSTAMP+'|v2'},true)}}catch(e){ICONS={}}iconStamp=ROMSTAMP}
     const need=new Set([...Object.keys(C.copies).map(Number),...C.sets.flatMap(s=>s.gear.map(g=>g.id))]);
-    const miss=[...need].filter(id=>!ICONS[id]&&LOC[id]);
+    const miss=[...need].filter(id=>(!ICONS[id]||DESC[id]==null)&&LOC[id]);
     if(miss.length&&ROMGET){const by={};for(const id of miss)(by[LOC[id][0]]??=[]).push(id);const add={};
-      for(const k in by){const f=ROMGET(IPATH[k]);if(!f)continue;const d=new Uint8Array(await f.read());for(const id of by[k]){const u=decodeIcon(d,LOC[id][1]);if(u)add[id]=u}}
-      Object.assign(ICONS,add);try{await idbPut(add)}catch(e){}}
+      for(const k in by){const f=ROMGET(IPATH[k]);if(!f)continue;const d=new Uint8Array(await f.read());for(const id of by[k]){if(!ICONS[id]){const u=decodeIcon(d,LOC[id][1]);if(u)add[id]=u}if(DESC[id]==null){const t=decodeDesc(d,LOC[id][1]);DESC[id]=t;add['d:'+id]=t}}}
+      for(const k in add)if(!k.startsWith('d:'))ICONS[k]=add[k];try{await idbPut(add)}catch(e){}}
     render()}
   catch(e){}finally{iconBusy=false}}
 const ic=id=>ICONS[id]?`<img class="ic" src="${ICONS[id]}" alt="">`:'<span class="ic"></span>';
@@ -405,6 +458,7 @@ async function pick(id,keep){$('msg').textContent='読み込み中…';
   C=chars[id];document.title=`ストレージ逆引き - ${cname(id)||id}`;try{localStorage.setItem('st-char',id)}catch(e){}analyze(C);
   $('msg').textContent='';$('dates').textContent=C.bagDate?`持ち物の記録：${hm(C.bagDate)}`:'';
   ensureIcons();
+  if(keep&&sel.bag===CHK){if(sel.set!=null&&!C.sets[sel.set-1]?.gear.length){sel.set=null;sel.mac=null}render();return}
   if(keep&&sel.bag!=null&&C.bags[sel.bag]){if(sel.item!=null&&((!C.where[sel.item]&&!C.setsOf[sel.item])||(sel.slot!=null&&!C.bags[sel.bag].some(x=>x.id===sel.item&&x.slot===sel.slot)))){sel.item=null;sel.slot=null;sel.set=null;sel.mac=null}render();return}
   sel={bag:ORDER.find(b=>C.bags[b]?.length&&b!==0)??0,item:null,slot:null,set:null,mac:null};go(1);render()}
 
@@ -420,8 +474,25 @@ function r1(){
     if(!WEAR.has(b)&&!sep){rows.push(`<div class="sec">それ以外</div>`);sep=true}
     const eq=entries(b).filter(e=>isEq(e.id)),un=eq.filter(e=>!e.t.used).length;
     rows.push(row(`data-bag="${b}"`,esc(BAGS[b]),`<span class="badge ${it.length?'':'z'}">${it.length}</span>`,eq.length?`装備品${eq.length}・未使用${un}`:'',b===sel.bag?'sel':''))}
+  const ss=usedSets();
+  if(ss.length){const nb=ss.filter(s=>s.st==='bad').length,nw=ss.filter(s=>s.st==='warn').length,nm0=ss.filter(noMac).length;
+    rows.push(`<div class="sec">点検</div>`,row(`data-bag="${CHK}"`,'装備セットの点検',`<span class="badge ${nb?'':nw?'w':'z'}" style="${nb?'background:var(--bad)':''}">${nb+nw?`要確認${nb+nw}`:'問題なし'}</span>`,`登録${ss.length}・欠品${nb}・場所違い${nw}・マクロなし${nm0}`,sel.bag===CHK?'sel':''))}
   $('b1').innerHTML=rows.join('')}
+const CHK=-1;
+const usedSets=()=>(C?.sets||[]).filter(s=>s.gear.length);
+const noMac=s=>!(C.macOf[s.no]||[]).length;
+function r2chk(){
+  $('h2').textContent='装備セットの点検';
+  const f=$('chkSel').value,q=$('q').value.trim();let list=usedSets();
+  if(f==='bad')list=list.filter(s=>s.st==='bad');else if(f==='warn')list=list.filter(s=>s.st==='warn');else if(f==='nomac')list=list.filter(noMac);
+  if(q)list=list.filter(s=>s.name.includes(q)||String(s.no)===q);
+  $('b2').innerHTML=list.length?list.map(s=>{const mc=(C.macOf[s.no]||[]).length;
+    const bad=s.res.filter(r=>r.st==='bad').map(r=>SLOTS[r.k]),warn=s.res.filter(r=>r.st==='warn').map(r=>SLOTS[r.k]);
+    const sub=[bad.length?`欠品：${bad.join('・')}`:'',warn.length?`場所違い：${warn.join('・')}`:''].filter(Boolean).join('　')||`${s.gear.length}部位・そろっています`;
+    return row(`data-cset="${s.no}"`,`<span class="dot ${s.st}"></span>${s.no}　${esc(s.name)}`,`<span class="badge ${mc?'m':'z'}">${mc?`マクロ${mc}`:'マクロなし'}</span>`,sub,s.no===sel.set?'sel':'')}).join(''):'<p class="empty">該当するセットはありません。</p>'}
 function r2(){
+  const ck=sel.bag===CHK;for(const id of ['lblSort','lblEq','lblUn'])$(id).hidden=ck;$('lblChk').hidden=!ck;
+  if(ck)return r2chk();
   const b=sel.bag,it=C.bags[b]||[];$('h2').textContent=BAGS[b]??'アイテム';
   const q=$('q').value.trim();let list=entries(b);
   if($('eqOnly').checked)list=list.filter(e=>isEq(e.id));
@@ -435,7 +506,14 @@ function r2(){
     const sub=[slot!=null?`同名品 全${t.n}個のうち・位置${slot}`:'',t.lo&&slot!=null?`位置不明のセット${t.lo}`:'',t.off?`うち無効行（//） ${t.off}`:''].filter(Boolean).join('・');
     const on=id===sel.item&&(slot??null)===(sel.slot??null);
     return row(`data-item="${id}"${slot!=null?` data-slot="${slot}"`:''}`,ic(id)+esc(nm(id))+(slot!=null?` <span class="pos">#${slot}</span>`:''),`<span class="badge ${t.s?'':t.mac?'m':t.lo?'w':'z'}">${lab}</span>`,sub,(on?'sel ':'')+(t.used?'':'dim'))}).join(''):'<p class="empty">該当するアイテムはありません。</p>'}
+function gearTable(s){const lab={ok:'',warn:'場所が変わっています',bad:'見つかりません'};
+  return `<table class="gear">${s.res.map(r=>`<tr class="${r.id===sel.item&&(sel.slot==null||(r.bag===sel.bag&&r.slot===sel.slot))?'me':''}"><td>${SLOTS[r.k]}</td><td><span class="gi">${ic(r.id)}<span>${esc(nm(r.id))}</span></span><span class="w">${r.now.length?r.now.map(b=>BAGS[b]).join('、'):''}</span>${r.st!=='ok'?` <span class="${r.st}">${lab[r.st]}</span>`:''}</td></tr>`).join('')}</table>`}
 function r3(){
+  if(sel.bag===CHK){const s=sel.set!=null?C.sets[sel.set-1]:null;
+    if(!s){$('h3').textContent='セットの中身';$('p3').textContent='セットを選ぶと、中身と足りない装備が出ます';$('b3').innerHTML='';return}
+    const nb=s.res.filter(r=>r.st==='bad').length,nw=s.res.filter(r=>r.st==='warn').length;
+    $('h3').textContent=`セット${s.no}　${s.name}`;$('p3').textContent=nb||nw?`${s.gear.length}部位のうち、欠品${nb}・場所違い${nw}`:`${s.gear.length}部位すべて、登録した場所にあります`;
+    $('b3').innerHTML=gearTable(s)+statsHtml(s);return}
   const id=sel.item;if(id==null){$('h3').textContent='装備セット';$('p3').textContent='アイテムを選ぶと、使っているセットが出ます';$('b3').innerHTML='';return}
   const cp=sel.slot!=null&&C.multi(id);
   $('h3').innerHTML=ic(id)+esc(nm(id)+(cp?` #${sel.slot}`:''));const m=cp?C.copySets[`${sel.bag}:${sel.slot}`]:C.setsOf[id];const em=C.equipMac[id]||[];
@@ -455,11 +533,9 @@ function r4(){
   const act=mac.filter(x=>!x.off);
   $('p4').textContent=mac.length?`${mac.length}か所のマクロから呼ばれています`+(mac.length>act.length?`（うち無効行 ${mac.length-act.length}）`:''):'このセットを呼ぶマクロはありません';
   const grp=new Map();for(const x of mac){if(!grp.has(x.m))grp.set(x.m,[]);grp.get(x.m).push(x.i)}
-  const lab={ok:'',warn:'場所が変わっています',bad:'見つかりません'};
-  $('b4').innerHTML=[...grp].map(([m,i])=>macHtml(m,i)).join('')+
-   `<div class="sec">このセットの中身</div><table class="gear">${s.res.map(r=>`<tr class="${r.id===sel.item&&(sel.slot==null||(r.bag===sel.bag&&r.slot===sel.slot))?'me':''}"><td>${SLOTS[r.k]}</td><td><span class="gi">${ic(r.id)}<span>${esc(nm(r.id))}</span></span><span class="w">${r.now.length?r.now.map(b=>BAGS[b]).join('、'):''}</span>${r.st!=='ok'?` <span class="${r.st}">${lab[r.st]}</span>`:''}</td></tr>`).join('')}</table>`}
+  $('b4').innerHTML=[...grp].map(([m,i])=>macHtml(m,i)).join('')+(sel.bag===CHK?(mac.length?'':'<p class="empty">マクロからは呼ばれていません。ゲームのメニューから直接使っている場合もあります。</p>'):`<div class="sec">このセットの中身</div>${gearTable(s)}${statsHtml(s)}`)}
 function go(n){step=n;for(let i=1;i<=4;i++)$('c'+i).classList.toggle('show',i===n);if(matchMedia('(max-width:900px)').matches)$('crumb').scrollIntoView({block:'start'})}
-function crumb(){const p=[[1,'ストレージ']];if(sel.bag!=null)p.push([2,BAGS[sel.bag]]);if(sel.item!=null)p.push([3,nm(sel.item)+(sel.slot!=null&&C.multi(sel.item)?` #${sel.slot}`:'')]);if(sel.mac!=null)p.push([4,'マクロ']);else if(sel.set!=null)p.push([4,'セット'+sel.set]);
+function crumb(){const p=[[1,'ストレージ']];if(sel.bag===CHK){p.push([2,'装備セットの点検']);if(sel.set!=null)p.push([3,'セット'+sel.set],[4,'マクロ'])}else if(sel.bag!=null)p.push([2,BAGS[sel.bag]]);if(sel.item!=null)p.push([3,nm(sel.item)+(sel.slot!=null&&C.multi(sel.item)?` #${sel.slot}`:'')]);if(sel.mac!=null)p.push([4,'マクロ']);else if(sel.set!=null)p.push([4,'セット'+sel.set]);
   $('crumb').innerHTML=p.map(([n,t])=>`<button data-step="${n}" ${n===step?'aria-current="step"':''}>${esc(t)}</button>`).join('›')}
 
 /* ---- events ---- */
@@ -484,13 +560,17 @@ $('root').addEventListener('change',e=>{ROOT=e.target.value.trim().replace(/\\/g
 $('watch').addEventListener('change',startWatch);
 $('install').addEventListener('click',()=>DESK?.install.request().catch(()=>{}));
 $('b1').addEventListener('click',e=>{const r=e.target.closest('[data-bag]');if(!r)return;sel={bag:+r.dataset.bag,item:null,slot:null,set:null,mac:null};$('q').value='';go(2);render()});
-$('b2').addEventListener('click',e=>{const r=e.target.closest('[data-item]');if(!r)return;sel.item=+r.dataset.item;sel.slot=r.dataset.slot!=null?+r.dataset.slot:null;sel.set=null;sel.mac=null;go(3);render()});
+$('b2').addEventListener('click',e=>{const cs=e.target.closest('[data-cset]');if(cs){sel.set=+cs.dataset.cset;sel.item=null;sel.slot=null;sel.mac=null;go(3);render();return}
+  const r=e.target.closest('[data-item]');if(!r)return;sel.item=+r.dataset.item;sel.slot=r.dataset.slot!=null?+r.dataset.slot:null;sel.set=null;sel.mac=null;go(3);render()});
 $('b3').addEventListener('click',e=>{const r=e.target.closest('[data-set],[data-mac]');if(!r)return;if(r.dataset.mac!=null){sel.mac=+r.dataset.mac;sel.set=null}else{sel.set=+r.dataset.set;sel.mac=null}go(4);render()});
 $('crumb').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b){go(+b.dataset.step);crumb()}});
-for(const id of ['eqOnly','unOnly'])$(id).addEventListener('change',r2);
+for(const id of ['eqOnly','unOnly','chkSel'])$(id).addEventListener('change',r2);
 try{const v=localStorage.getItem('st-sort');if(v)$('sortSel').value=v}catch(e){}
 $('sortSel').addEventListener('change',e=>{try{localStorage.setItem('st-sort',e.target.value)}catch(x){}r2()});
 $('q').addEventListener('input',r2);
+const setTheme=v=>{if(v)document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme};
+try{const v=localStorage.getItem('st-theme')||'';$('theme').value=v;setTheme(v)}catch(e){}
+$('theme').addEventListener('change',e=>{setTheme(e.target.value);try{localStorage.setItem('st-theme',e.target.value)}catch(x){}});
 
 /* ---- sample until a folder is loaded ---- */
 (async()=>{const cc=readCache();if(cc)setNames(cc.n,cc.e,cc.a);cfgRows();
