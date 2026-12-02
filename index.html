@@ -96,7 +96,7 @@ details.foot{margin-top:16px;padding:12px 16px}summary{cursor:pointer;font-weigh
       <label class="btn pri" for="fdir">FINAL FANTASY XI フォルダを選ぶ</label>
       <input type="file" id="fdir" webkitdirectory multiple>
       <button class="btn" id="install" hidden>デスクトップアプリとしてインストール</button>
-      <span class="hint">場所の例：<code>C:\Program Files (x86)\PlayOnline\SquareEnix\FINAL FANTASY XI</code>。アイテム名や定型文もゲームのデータから読みます。ファイルはこのブラウザ内で読むだけで、どこにも送りません（フォルダを選ぶとブラウザが「アップロード」の確認を出しますが、送信はされません）。アプリとしてインストールすると、フォルダを選ばずに起動するだけで読み込み、ボタン一つで読み直せます。</span>
+      <span class="hint">場所の例：<code>C:\Program Files (x86)\PlayOnline\SquareEnix\FINAL FANTASY XI</code>。アイテム名や定型文もゲームのデータから読みます。ファイルはこのブラウザ内で読むだけで、どこにも送りません（フォルダを選ぶとブラウザが「アップロード」の確認を出しますが、送信はされません）。<span id="installHint" hidden>アプリとしてインストールすると、フォルダを選ばずに起動するだけで読み込み、ボタン一つで読み直せます。</span></span>
     </div>
     <div id="deskBox" style="display:none">
       <button class="btn pri" id="reload">持ち物を読み直す</button>
@@ -333,7 +333,7 @@ function startWatch(){clearInterval(watchT);if(!DESK?.fs||!$('watch').checked)re
 async function initDesktop(){
   try{DESK=window.claude?.use?await claude.use('desktop'):null}catch(e){DESK=null}
   if(!DESK)return;
-  if(!DESK.fs){try{if(await DESK.install.state()==='available')$('install').hidden=false}catch(e){}return}
+  if(!DESK.fs){try{if(!/github\.io$/i.test(location.hostname)&&await DESK.install.state()==='available'){$('install').hidden=false;$('installHint').hidden=false}}catch(e){}return}
   try{DESK.app.dock.setIcon(drawIcon()).catch(()=>{})}catch(e){}
   $('webBox').style.display='none';$('deskBox').style.display='contents';
   $('reload').textContent='持ち物を読み直す';$('root').value=ROOT.replace(/\//g,'\\');
