@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ストレージ逆引き</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: 落ち着いた道具。ゲーム内メニューの手触り、説明は最小限
+IDEA: FFXIのメニューウィンドウを4枚並べ、左から右へ「ストレージ→アイテム→装備セット→マクロ」とたどる
+PICTURE: 4列のウィンドウそのもの。選んだ行が金でつながる
+COLOUR and TYPE: 濃紺 / 銀 / 金のアクセント、未使用は灰、欠品は赤。Cinzel＋Noto Sans JP
+LAYOUT: 900px以上は4列、それ以下は1列ずつ（上にパンくず）
+*/
+:root{color-scheme:light dark;--bg:light-dark(#e9edf5,#070c1a);--win1:light-dark(#fff,#1b2b55);--win2:light-dark(#f3f5fa,#0e1834);--edge:light-dark(#8d9ab5,#9aa8c4);--ink:light-dark(#141c2e,#eef2fa);--mute:light-dark(#566079,#9aa6c0);--gold:light-dark(#9a6a00,#e8c36a);--on:light-dark(#2d5bd1,#4f7cf0);--off:light-dark(#dde2ec,#16203d);--bad:light-dark(#c0392b,#ff6b5b);--warn:light-dark(#b07800,#f0b84a);--line:light-dark(#d5dbe7,#26355f);--hi:light-dark(#fff5d6,#2b2a3a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(16px,3vw,32px) max(3vw,12px);max-width:1400px;margin:auto}
+h1{font:600 clamp(26px,4vw,38px)/1.1 Cinzel,"Noto Sans JP",serif;margin:0}
+h1 small{display:block;font:700 15px/1.4 "Noto Sans JP";color:var(--gold);margin-top:6px}
+.win{background:linear-gradient(180deg,var(--win1),var(--win2));border:1px solid var(--edge);border-radius:10px;box-shadow:inset 0 0 0 2px light-dark(#fff,#0a1128),0 6px 20px #0003}
+.top{padding:14px 16px;margin-top:14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--edge);background:var(--win2);color:var(--ink);font:700 15px "Noto Sans JP";cursor:pointer}
+.btn.pri{background:var(--on);border-color:var(--on);color:#fff}
+.btn:focus-visible,select:focus-visible,input:focus-visible,.row:focus-visible{outline:3px solid var(--gold);outline-offset:-2px}
+input[type=file]{display:none}
+.hint{color:var(--mute);font-size:14px;flex:1 1 300px}
+code{font-size:13px;background:var(--off);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+.top.over{outline:3px dashed var(--gold)}
+select,input[type=search]{font:16px "Noto Sans JP";min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--edge);background:var(--win2);color:var(--ink);max-width:100%}
+.meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;width:100%}
+.crumb{display:none;gap:6px;flex-wrap:wrap;margin:12px 0 0;font-size:14px}
+.crumb button{border:0;background:var(--off);color:var(--ink);border-radius:14px;padding:4px 12px;font:inherit;cursor:pointer;min-height:32px}
+.cols{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,1.2fr);gap:12px;margin-top:14px}
+.col{display:flex;flex-direction:column;height:min(74vh,820px)}
+.ch{padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+.ch h2{font-size:15px;margin:0;color:var(--gold);display:flex;gap:8px;align-items:center}
+.ch h2 b{font:600 13px Cinzel,serif;color:var(--mute)}
+.ch p{margin:2px 0 0;font-size:13px;color:var(--mute)}
+.tools{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:8px;font-size:13px;color:var(--mute)}
+.tools label{display:flex;gap:4px;align-items:center}
+.tools select{min-height:34px;font-size:14px;padding:0 6px}
+.tools input[type=search]{flex:1 1 100%;min-height:38px;font-size:16px}
+.body{overflow:auto;flex:1;padding:4px 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:8px 14px;border:0;border-left:3px solid transparent;background:none;color:var(--ink);width:100%;text-align:left;font:inherit;cursor:pointer;min-height:44px}
+.row:hover{background:var(--off)}
+.row.sel{background:var(--hi);border-left-color:var(--gold)}
+.row .t{font-size:15px;overflow-wrap:anywhere}
+.row .s{grid-column:1/-1;font-size:12px;color:var(--mute)}
+.row.dim .t{color:var(--mute)}
+.badge{font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:var(--on);color:#fff;white-space:nowrap}
+.badge.z{background:var(--off);color:var(--mute)}
+.badge.w{background:var(--warn);color:light-dark(#fff,#1a1200)}
+.ic{display:inline-block;width:32px;height:32px;flex:none;image-rendering:pixelated;vertical-align:middle;margin-right:8px;border-radius:4px;background:var(--off)}
+img.ic{background:none}
+.ch h2 .ic{width:28px;height:28px}
+.gi{display:flex;align-items:center}
+.row .pos{font-size:12px;color:var(--mute);font-weight:700}
+.badge.m{background:var(--gold);color:light-dark(#fff,#1a1200)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--on)}
+.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+.empty{color:var(--mute);padding:14px;font-size:14px}
+.sec{padding:8px 14px 2px;font-size:13px;font-weight:700;color:var(--mute)}
+.mac{padding:8px 14px;border-bottom:1px solid var(--line)}
+.mac .w{font-size:13px;color:var(--mute)}
+.mac .n{font-weight:700}
+.mac pre{margin:4px 0 0;font:13px/1.5 "Noto Sans JP",monospace;white-space:pre-wrap;color:var(--ink);background:var(--off);padding:6px 8px;border-radius:6px}
+.mac .offtag{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;margin-right:6px;border-radius:8px;background:var(--mute);color:var(--bg);vertical-align:1px}
+.mac mark{background:var(--gold);color:light-dark(#fff,#1a1200);border-radius:3px;padding:0 2px}
+.gear{width:100%;border-collapse:collapse;font-size:13px}
+.gear td{padding:4px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+.gear td:first-child{white-space:nowrap;color:var(--mute);width:3.5em;padding-right:4px}
+.gear tr.me td{background:var(--hi)}
+.gear .w{color:var(--mute)}.gear .bad{color:var(--bad);font-weight:700}.gear .warn{color:var(--warn)}
+details.cfg{width:100%;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.cfgrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin:8px 0}
+.cfgrows label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.cfgrows code{min-width:6.5em}
+.cfgrows input,.cfgpath input{font:16px "Noto Sans JP";min-height:40px;padding:0 10px;border-radius:8px;border:1px solid var(--edge);background:var(--win2);color:var(--ink);flex:1}
+.cfgpath{display:flex;gap:8px;align-items:center;margin:6px 0}
+.cfgtools{display:flex;flex-wrap:wrap;gap:8px}
+details.foot{margin-top:16px;padding:12px 16px}summary{cursor:pointer;font-weight:700}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}.col{height:auto;min-height:50vh;display:none}.col.show{display:flex}.crumb{display:flex}.body{max-height:none}}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Storage Trace<small>ストレージ → アイテム → 装備セット → マクロ の順にたどって確認します</small></h1>
+
+  <div class="win top" id="drop">
+    <div id="webBox" style="display:contents">
+      <label class="btn pri" for="fdir">FINAL FANTASY XI フォルダを選ぶ</label>
+      <input type="file" id="fdir" webkitdirectory multiple>
+      <button class="btn" id="install" hidden>デスクトップアプリとしてインストール</button>
+      <span class="hint">場所の例：<code>C:\Program Files (x86)\PlayOnline\SquareEnix\FINAL FANTASY XI</code>。アイテム名や定型文もゲームのデータから読みます。ファイルはこのブラウザ内で読むだけで、どこにも送りません（フォルダを選ぶとブラウザが「アップロード」の確認を出しますが、送信はされません）。アプリとしてインストールすると、フォルダを選ばずに起動するだけで読み込み、ボタン一つで読み直せます。</span>
+    </div>
+    <div id="deskBox" style="display:none">
+      <button class="btn pri" id="reload">持ち物を読み直す</button>
+      <label class="note" style="display:flex;gap:6px;align-items:center;flex:1 1 320px">FINAL FANTASY XI フォルダ <input type="search" id="root" style="flex:1" aria-label="FINAL FANTASY XI フォルダの場所"></label>
+      <label class="note"><input type="checkbox" id="watch" checked> 記録が更新されたら自動で読み直す</label>
+      <label class="btn" for="fdir" id="romPick" hidden>フォルダを選んでゲームデータを読む</label>
+    </div>
+    <div class="meta" id="meta" hidden><label>キャラ <select id="char"></select></label><span id="dates"></span><span id="romInfo"></span></div>
+    <details class="cfg" id="cfgBox"><summary>キャラ名の設定</summary>
+      <p class="note">USER フォルダの中のキャラID（英数字のフォルダ名）ごとに、表示する名前を付けられます。名前は設定ファイル（config.json）に保存されます。</p>
+      <div id="cfgRows" class="cfgrows"></div>
+      <label class="note cfgpath" id="cfgPathWrap" hidden>設定ファイルの場所 <input type="search" id="cfgPath" aria-label="設定ファイルの場所"></label>
+      <div class="cfgtools"><button class="btn pri" id="cfgSave">保存</button><label class="btn" for="cfgFile">設定ファイルを読み込む</label><input type="file" id="cfgFile" accept=".json,application/json"><button class="btn" id="cfgCopy">設定の中身をコピー</button></div>
+      <p class="note" id="cfgMsg" aria-live="polite"></p>
+    </details>
+    <div class="meta"><span id="msg" aria-live="polite"></span></div>
+    <div class="meta"><span id="news" aria-live="polite" style="color:var(--gold);font-weight:700"></span></div>
+  </div>
+
+  <nav class="crumb" id="crumb" aria-label="現在の位置"></nav>
+
+  <div class="cols">
+    <section class="win col show" id="c1">
+      <div class="ch"><h2><b>I</b>ストレージ</h2><p>カバン・ワードローブを選ぶ</p></div>
+      <div class="body" id="b1"></div>
+    </section>
+    <section class="win col" id="c2">
+      <div class="ch"><h2><b>II</b><span id="h2">アイテム</span></h2>
+        <div class="tools"><label>並び順 <select id="sortSel" aria-label="並び順"><option value="game">ゲーム内と同じ</option><option value="use">使用状況順</option><option value="name">名前順</option></select></label><label><input type="checkbox" id="eqOnly" checked>装備品だけ</label><label><input type="checkbox" id="unOnly">未使用だけ</label><input type="search" id="q" placeholder="名前で絞り込み" aria-label="アイテム名で絞り込み"></div></div>
+      <div class="body" id="b2"></div>
+    </section>
+    <section class="win col" id="c3">
+      <div class="ch"><h2><b>III</b><span id="h3">装備セット</span></h2><p id="p3">アイテムを選ぶと、使っているセットとマクロが出ます</p></div>
+      <div class="body" id="b3"></div>
+    </section>
+    <section class="win col" id="c4">
+      <div class="ch"><h2><b>IV</b><span id="h4">マクロ</span></h2><p id="p4">セットを選ぶと、呼んでいるマクロが出ます</p></div>
+      <div class="body" id="b4"></div>
+    </section>
+  </div>
+
+  <details class="win foot">
+    <summary>データについて</summary>
+    <p class="note">装備セットは <code>es0〜es9.dat</code>、持ち物はカバンごとのファイル（マイバッグ＝is.dat、モグワードローブ＝wr〜wr_8.dat など）、マクロは <code>mcr*.dat</code> から読んでいます。持ち物ファイルはゲームが最後にPCへ書き出した時点の内容です（上に日時を表示）。同じ名前の装備はIDが同じなので、オーグメント違いは区別できません。「使用中」は、装備セットに入っているか、マクロの中で（定型文・手入力どちらでも）名前が指定されているものです。<code>//</code> で始まる行はゲームでは実行されませんが、使用先として数え、「無効行」の印を付けて表示します。</p>
+    <p class="note">アイテム名と定型文は、インストールされているゲームのデータ（<code>FINAL FANTASY XI</code> フォルダの <code>FTABLE.DAT</code> と <code>ROM</code>）から読んでいます。外部のデータは使っていません。ゲームをアップデートすると、次に読み込んだときに自動で新しいデータに切り替わります。</p>
+    <p class="note">このツールは個人が作った非公式のものです。株式会社スクウェア・エニックスとは関係ありません。ゲームのファイルは読むだけで、書き換えたり、ゲームの通信やメモリに触れたりはしません。使用は自己責任でお願いします。FINAL FANTASY は株式会社スクウェア・エニックスの登録商標です。</p>
+  </details>
+</div>
+
+<script>
+{
+const BAGS=['マイバッグ','モグ金庫','収納家具','テンポラリアイテム','モグロッカー','モグサッチェル','モグサック','モグケース','モグワードローブ','モグ金庫2','モグワードローブ2','モグワードローブ3','モグワードローブ4','モグワードローブ5','モグワードローブ6','モグワードローブ7','モグワードローブ8'];
+const BAGF=['is.dat','bs.dat','cl.dat','ti.dat','mb.dat','sb.dat','sk.dat','ca.dat','wr.dat','b2.dat','wr_2.dat','wr_3.dat','wr_4.dat','wr_5.dat','wr_6.dat','wr_7.dat','wr_8.dat'];
+const ORDER=[0,8,10,11,12,13,14,15,16,5,6,7,1,9,2,4,3];
+const WEAR=new Set([0,8,10,11,12,13,14,15,16]);
+const SLOTS=['メイン','サブ','レンジ','矢弾','頭','胴','両手','両脚','両足','首','腰','耳1','耳2','指1','指2','背'];
+const DEC=(()=>{try{return new TextDecoder('shift_jis')}catch(e){return new TextDecoder()}})();
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let N={},EQ=new Set(),AT={},chars={},C=null,sel={bag:null,item:null,slot:null,set:null,mac:null},step=1;
+let CFG={characters:{}},CFGPATH=null;
+const CFGDEF=['~/Documents/ff11-storage-trace/config.json','~/claude_work/ff11-storage-trace/config.json'];
+const cname=id=>CFG.characters[String(id).toLowerCase()]||'';
+function applyCfg(o){const ch={};for(const[k,v]of Object.entries(o?.characters||{}))if(typeof v==='string'&&v.trim()&&/^[0-9a-z]+$/i.test(k))ch[k.toLowerCase()]=v.trim().slice(0,30);CFG={characters:ch};try{localStorage.setItem('st-cfg',JSON.stringify(CFG))}catch(e){}}
+try{const c=JSON.parse(localStorage.getItem('st-cfg')||'null');if(c?.characters)CFG=c}catch(e){}
+const nm=id=>N[id]||'（名称不明のアイテム）';
+const isEq=id=>EQ.has(id);
+const str=(u,o,n)=>{let e=o;while(e<o+n&&u[e])e++;return DEC.decode(u.subarray(o,e))};
+
+/* ---- parsers ---- */
+function parseBag(buf){const u=new Uint8Array(buf),dv=new DataView(buf);
+  // 4つの一覧が81件ずつ並ぶ。2番目（ゲーム画面の表示順）を使い、無ければ1番目
+  const read=(list,n)=>{const out=[];for(let i=1;i<=n&&i<=80;i++){const o=32+(list*81+i)*8;if(o+3>u.length)break;const id=dv.getUint16(o,true);if(id&&id!==0xffff)out.push({id,slot:u[o+2]})}return out};
+  const l2=read(1,u[25]);return l2.length?l2:read(0,u[24])}
+function parseSets(buf,f){const u=new Uint8Array(buf),dv=new DataView(buf),out=[];
+  for(let s=0;s<20;s++){const o=24+s*80;if(o+80>u.length)break;const gear=[];
+    for(let k=0;k<16;k++){const p=o+16+k*4;if(u[p]&1)gear.push({k,bag:u[p]>>2,slot:u[p+1],id:dv.getUint16(p+2,true)})}
+    out.push({no:f*20+s+1,name:str(u,o,16),gear})}
+  return out}
+const norm=x=>x.replace(/＋/g,'+').replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xfee0));
+let BYNAME={};
+function macLine(u,s){const seg=[];let t=[];const flush=()=>{if(t.length){seg.push({t:DEC.decode(new Uint8Array(t))});t=[]}};
+  for(let i=s;i<s+61&&u[i];i++){if(u[i]===0xfd&&i+5<s+61&&u[i+5]===0xfd){flush();const ty=u[i+1],v=u[i+3]<<8|u[i+4];
+      seg.push(ty===7?{item:v}:{t:/^\//.test(AT[v]||'')?AT[v]:`〔${AT[v]||'定型文'}〕`});i+=5;continue}t.push(u[i])}
+  flush();let out='';const ids=[];
+  seg.forEach((g,k)=>{if(g.item==null){out+=g.t;return}
+    out+=`〔${N[g.item]||'アイテム'}〕`;const nx=seg[k+1]?.t||'',base=N[g.item]||'';let hit=null;
+    if(base&&nx&&!/^\s/.test(nx)){const tail=nx.split(/[\s<]/)[0];for(let n=tail.length;n>0&&!hit;n--)hit=BYNAME[norm(base+tail.slice(0,n))]}
+    ids.push(...(hit||[g.item]))});
+  return {text:out,ids}}
+function parseMacros(buf,idx,books){const u=new Uint8Array(buf),out=[];if(u.length<7624)return out;
+  for(let m=0;m<20;m++){const b=24+m*380,lines=[];for(let l=0;l<6;l++){const x=macLine(u,b+4+l*61);if(x.text)lines.push(x)}
+    if(!lines.length)continue;const book=Math.floor(idx/10)+1;
+    out.push({book,bookName:books[book]||'',page:idx%10+1,key:`${m<10?'Ctrl':'Alt'}+${(m%10+1)%10}`,name:str(u,b+370,9),lines})}
+  return out}
+function parseTtl(buf,off,books){const u=new Uint8Array(buf);for(let i=0;i<20;i++){const s=24+i*16;if(s+16<=u.length){const v=str(u,s,16);if(v)books[off+i+1]=v}}}
+
+/* ---- game data (ROM) ---- */
+const ITEMF=[4,5,6,7,8,9,0xD8FC,0xD8FB,0xD8FE,0xD8FF,0xD903,0xD8FD];
+const EQF=new Set([6,7,0xD8FC]);
+const ATF=0xD8F9,LINKF={C:0xD91E,Y:0xD91D,A:0xD8EF,J:0xD8F0};
+let ROMSTAMP='',ROMGET=null,LOC={},IPATH=[],ICONS={},iconStamp=null;
+function setNames(n,e,a){N=n;EQ=new Set(e);AT=a;BYNAME={};for(const k in N)(BYNAME[norm(N[k])]??=[]).push(+k)}
+function readCache(){try{return JSON.parse(localStorage.getItem('st-rom')||'null')}catch(e){return null}}
+function writeCache(o){try{localStorage.setItem('st-rom',JSON.stringify(o))}catch(e){}}
+function romPath(ft,id){const v=ft[id*2]|ft[id*2+1]<<8;return `ROM/${v>>7}/${v&0x7f}.DAT`}
+function parseItemDat(buf,out,eq,loc,fk){
+  const d=new Uint8Array(buf),r=new Uint8Array(0x340),dv=new DataView(r.buffer);
+  for(let off=0;off+0x340<=d.length;off+=0x1400){
+    for(let j=0;j<0x340;j++){const x=d[off+j];r[j]=((x>>5)|(x<<3))&255}
+    const id=dv.getUint32(0,true);if(!id&&off)continue;
+    for(let t=4;t<0x2fc;t+=4){const c=dv.getUint32(t,true);
+      if(c>=1&&c<=10&&dv.getUint32(t+4,true)===4+8*c){const o=t+4+8*c+0x1c;
+        if(o<0x300){const s=str(r,o,64);if(s&&!/^[.0 \n#]/.test(s)&&out[id]==null){out[id]=s;if(eq)eq.push(id);loc[id]=[fk,off/0x1400]}}break}}}}
+function parseAT(buf){const b=new Uint8Array(buf),out={};let p=0;
+  while(p+4<=b.length){const lang=b[p+1],id=b[p+2]<<8|b[p+3];p+=4;
+    if((id&0xff)===0){const h=str(b,p+0x20,0x20);if(h)out[id]=h;p+=0x48;continue}
+    const L=b[p];p+=1;out[id]=str(b,p,Math.max(L-1,0));p+=L;if(lang===1)p+=1+b[p]}
+  return out}
+function parseDMsg(buf){const v=new DataView(buf),u=new Uint8Array(buf),out={};
+  const enc=u[10],hs=v.getUint32(24,true),ts=v.getUint32(28,true),es=v.getUint32(32,true),ds=v.getInt32(36,true),cnt=v.getUint32(40,true);
+  const data=u.slice(hs+ts,hs+ts+ds);if(enc)for(let i=0;i<data.length;i++)data[i]=~data[i]&255;
+  const dd=new DataView(data.buffer);
+  for(let i=0;i<cnt;i++){let off,L;
+    if(ts){let lo=v.getUint32(hs+i*8,true),hi=v.getUint32(hs+i*8+4,true);if(enc){lo=~lo>>>0;hi=~hi>>>0}off=lo;L=hi}else{off=i*es;L=es}
+    if(off+12>data.length||dd.getInt32(off,true)<1)continue;
+    if(dd.getInt32(off+8,true)!==0)continue;
+    const eo=off+dd.getInt32(off+4,true)+0x1c;if(eo<data.length)out[i]=str(data,eo,L)}
+  return out}
+async function loadRom(get,note){
+  const ft=get('FTABLE.DAT');if(!ft)return false;
+  const ftb=new Uint8Array(await ft.read());
+  const ids=[...ITEMF,ATF,...Object.values(LINKF)],F={};
+  for(const id of ids){F[id]=get(romPath(ftb,id));if(!F[id])throw new Error(`${romPath(ftb,id)} が見つかりません`)}
+  const stamp=[await ft.stat(),...await Promise.all(ids.map(id=>F[id].stat()))].join(',');
+  const c=readCache();
+  ROMGET=get;IPATH=ITEMF.map(id=>romPath(ftb,id));
+  if(c&&c.stamp===stamp&&c.l){setNames(c.n,c.e,c.a);LOC=c.l;ROMSTAMP=stamp;return true}
+  const n={},e=[],l={};let k=0;
+  for(const id of ITEMF){note(`ゲームのアイテムデータを読み込み中（${++k}/${ITEMF.length}）…`);await new Promise(r=>setTimeout(r));parseItemDat(await F[id].read(),n,EQF.has(id)?e:null,l,k-1)}
+  note('定型文の辞書を読み込み中…');
+  const link={};for(const[ch,id]of Object.entries(LINKF))link[ch]=parseDMsg(await F[id].read());
+  const raw=parseAT(await F[ATF].read()),a={};
+  for(const[id,v]of Object.entries(raw)){if(v.startsWith('@')){const t=link[v[1]]?.[parseInt(v.slice(2),16)];if(t)a[id]=t}else if(v)a[id]=v}
+  setNames(n,e,a);LOC=l;ROMSTAMP=stamp;writeCache({stamp,n,e,a,l});note('');return true}
+/* ---- icons ---- */
+const IDB=(()=>{let p=null;return()=>p??=new Promise((res,rej)=>{const r=indexedDB.open('st-icons',1);r.onupgradeneeded=()=>r.result.createObjectStore('i');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})})();
+async function idbAll(){const db=await IDB();return new Promise(res=>{const out={},rq=db.transaction('i').objectStore('i').openCursor();rq.onsuccess=()=>{const c=rq.result;if(c){out[c.key]=c.value;c.continue()}else res(out)};rq.onerror=()=>res(out)})}
+async function idbPut(o,clear){const db=await IDB();return new Promise(res=>{const t=db.transaction('i','readwrite'),st=t.objectStore('i');if(clear)st.clear();for(const k in o)st.put(o[k],k);t.oncomplete=res;t.onerror=res})}
+let icv=null;
+function decodeIcon(d,rec){
+  const base=rec*0x1400+0x280,n=0x83d;if(base+n>d.length)return null;
+  const r=new Uint8Array(n);for(let j=0;j<n;j++){const x=d[base+j];r[j]=((x>>5)|(x<<3))&255}
+  const v=new DataView(r.buffer),o=0x15,w=v.getInt32(o+4,true),h=v.getInt32(o+8,true);
+  if(w!==32||h!==32||v.getUint16(o+14,true)!==8)return null;
+  icv??=document.createElement('canvas');icv.width=icv.height=32;const g=icv.getContext('2d'),im=g.createImageData(32,32),pal=o+40,px=pal+1024;
+  for(let i=0;i<1024;i++){const c=pal+r[px+i]*4,q=((31-(i>>5))*32+(i&31))*4;im.data[q]=r[c+2];im.data[q+1]=r[c+1];im.data[q+2]=r[c];im.data[q+3]=Math.min(255,r[c+3]*2)}
+  g.putImageData(im,0,0);return icv.toDataURL('image/png')}
+let iconBusy=false;
+async function ensureIcons(){
+  if(iconBusy||!C||C.id==='sample'||!ROMSTAMP)return;iconBusy=true;
+  try{
+    if(iconStamp!==ROMSTAMP){try{const all=await idbAll();if(all._stamp===ROMSTAMP+'|v2'){delete all._stamp;ICONS=all}else{ICONS={};await idbPut({_stamp:ROMSTAMP+'|v2'},true)}}catch(e){ICONS={}}iconStamp=ROMSTAMP}
+    const need=new Set([...Object.keys(C.copies).map(Number),...C.sets.flatMap(s=>s.gear.map(g=>g.id))]);
+    const miss=[...need].filter(id=>!ICONS[id]&&LOC[id]);
+    if(miss.length&&ROMGET){const by={};for(const id of miss)(by[LOC[id][0]]??=[]).push(id);const add={};
+      for(const k in by){const f=ROMGET(IPATH[k]);if(!f)continue;const d=new Uint8Array(await f.read());for(const id of by[k]){const u=decodeIcon(d,LOC[id][1]);if(u)add[id]=u}}
+      Object.assign(ICONS,add);try{await idbPut(add)}catch(e){}}
+    render()}
+  catch(e){}finally{iconBusy=false}}
+const ic=id=>ICONS[id]?`<img class="ic" src="${ICONS[id]}" alt="">`:'<span class="ic"></span>';
+function romInfo(){const k=Object.keys(N).length;$('romInfo').textContent=k&&C?.id!=='sample'?`　アイテム名：ゲームデータ ${k.toLocaleString()}件`:''}
+
+/* ---- load ---- */
+const DEFROOT='C:/Program Files (x86)/PlayOnline/SquareEnix/FINAL FANTASY XI';
+let SRC={},DESK=null,ROOT=DEFROOT,watchT=null;
+try{ROOT=localStorage.getItem('st-root2')||(localStorage.getItem('st-root')||DEFROOT).replace(/[\\/]+USER[\\/]*$/i,'')}catch(e){}
+const want=fn=>/^(es\d\.dat|mcr\d*\.dat|mcr(_2)?\.ttl)$/.test(fn)||BAGF.includes(fn);
+const msg=t=>{$('msg').textContent=t};
+function listGetter(list){const m=new Map();for(const f of list)m.set((f.webkitRelativePath||f.name).replace(/\\/g,'/').toUpperCase(),f);
+  return rel=>{const key='/'+rel.toUpperCase();for(const[p,f]of m)if(p.endsWith(key)||p===rel.toUpperCase())return {read:()=>f.arrayBuffer(),stat:async()=>f.lastModified};return null}}
+function diskGetter(){const fs=DESK.fs,root=ROOT.replace(/[\\/]+$/,'');
+  return rel=>{const p=`${root}/${rel}`;return {read:async()=>{const u=await fs.readFile(p);return u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength)},stat:async()=>(await fs.stat(p)).mtimeMs}}}
+function fromFileList(list){SRC={};
+  for(const f of list){const p=(f.webkitRelativePath||f.name).split('/'),fn=p.at(-1).toLowerCase();
+    if(want(fn))((SRC[p.at(-2)||'?']??={})[fn]={read:()=>f.arrayBuffer(),stat:async()=>f.lastModified})}}
+async function fromDisk(){
+  const fs=DESK.fs,root=ROOT.replace(/[\\/]+$/,'')+'/USER';SRC={};
+  const dirs=(await fs.readdir(root)).filter(e=>e.isDirectory);
+  for(const d of dirs){const base=`${root}/${d.name}`;let ents;try{ents=await fs.readdir(base)}catch(e){continue}
+    const F={};for(const e of ents){const fn=e.name.toLowerCase();if(e.isFile&&want(fn)){const p=`${base}/${e.name}`;
+      F[fn]={read:async()=>{const u=await fs.readFile(p);return u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength)},stat:async()=>(await fs.stat(p)).mtimeMs}}}
+    // 装備セットが無いキャラ（倉庫キャラなど）も、ストレージのファイルがあれば対象にする
+    if(Object.keys(F).some(k=>/^es\d/.test(k)||BAGF.includes(k)))SRC[d.name]=F}}
+async function buildChar(ch){const F=SRC[ch],c={id:ch,sets:[],bags:[],macros:[],bagDate:0};const books={};
+  for(let n=0;n<10;n++)if(F[`es${n}.dat`])c.sets.push(...parseSets(await F[`es${n}.dat`].read(),n));
+  for(let b=0;b<BAGF.length;b++){const f=F[BAGF[b]];c.bags[b]=f?parseBag(await f.read()):null;if(f)c.bagDate=Math.max(c.bagDate,await f.stat())}
+  if(F['mcr.ttl'])parseTtl(await F['mcr.ttl'].read(),0,books);
+  if(F['mcr_2.ttl'])parseTtl(await F['mcr_2.ttl'].read(),20,books);
+  for(const[k,f]of Object.entries(F)){const m=/^mcr(\d*)\.dat$/.exec(k);if(m)c.macros.push(...parseMacros(await f.read(),m[1]===''?0:+m[1],books))}
+  c.stamp=await stampOf(ch);return c}
+async function stampOf(ch){const F=SRC[ch];let t=0;for(const fn of [...BAGF,...Array.from({length:10},(_,i)=>`es${i}.dat`)])if(F?.[fn])t=Math.max(t,await F[fn].stat());return t}
+function fillChars(){
+  const keys=Object.keys(SRC);
+  if(!keys.length){msg('キャラのファイル（es0.dat や is.dat など）が見つかりませんでした。FINAL FANTASY XI フォルダを指定してください。');return false}
+  let last=null;try{last=localStorage.getItem('st-char')}catch(e){}
+  const named=keys.filter(k=>cname(k)).sort((a,b)=>cname(a).localeCompare(cname(b),'ja')),other=keys.filter(k=>!cname(k)).sort();
+  $('char').innerHTML=named.map(k=>`<option value="${esc(k)}">${esc(cname(k))}</option>`).join('')+(other.length?`<optgroup label="名前未設定">${other.map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('')}</optgroup>`:'');
+  $('char').value=last&&SRC[last]?last:(named[0]||other[0]);
+  $('meta').hidden=false;cfgRows();return true}
+async function load(list){
+  try{const ok=await loadRom(listGetter(list),msg);
+    if(!ok){const c=readCache();if(c)setNames(c.n,c.e,c.a);else{msg('ゲームデータ（FTABLE.DAT）が見つかりません。USER ではなく FINAL FANTASY XI フォルダを選んでください。');return}}}
+  catch(e){msg(`ゲームデータを読めませんでした（${e.message}）`);return}
+  fromFileList(list);chars={};if(fillChars()){await pick($('char').value);romInfo()}}
+const hm=t=>new Date(t).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+async function reload(auto){
+  if(!DESK?.fs){$('fdir').click();return}
+  const cur=C&&C.id!=='sample'?C.id:null,before=C?.bagDate||0,oldRom=ROMSTAMP;
+  msg('読み込み中…');
+  try{await loadRom(diskGetter(),msg);$('romPick').hidden=true}
+  catch(e){const c=readCache();if(c){if(!Object.keys(N).length||C?.id==='sample')setNames(c.n,c.e,c.a)}else setNames({},[],{});
+    $('romPick').hidden=false;$('news').textContent=`ゲームデータを直接読めませんでした（${e.message}）。「フォルダを選んでゲームデータを読む」から読み込めます。`}
+  await loadCfgDisk();
+  try{await fromDisk()}catch(e){msg(`USERフォルダを読めませんでした（${e.message}）。場所を確かめてください。`);return}
+  if(oldRom!==ROMSTAMP)chars={};
+  chars={};if(!fillChars())return;if(cur&&SRC[cur])$('char').value=cur;
+  await pick($('char').value,true);romInfo();
+  if(!$('romPick').hidden)return;
+  $('news').textContent=auto?`ゲームが記録を更新したので読み直しました（${hm(Date.now())}）`:(oldRom&&oldRom!==ROMSTAMP?`ゲームデータが更新されていたので、アイテム名と定型文も読み直しました（${hm(Date.now())}）`:C.bagDate>before&&before?`持ち物の記録が新しくなっています（${hm(C.bagDate)}）`:`読み直しました（${hm(Date.now())}）`);
+}
+function startWatch(){clearInterval(watchT);if(!DESK?.fs||!$('watch').checked)return;
+  watchT=setInterval(async()=>{if(!C||C.id==='sample'||!SRC[C.id])return;try{const t=await stampOf(C.id);if(t>C.stamp)await reload(true)}catch(e){}},15000)}
+async function initDesktop(){
+  try{DESK=window.claude?.use?await claude.use('desktop'):null}catch(e){DESK=null}
+  if(!DESK)return;
+  if(!DESK.fs){try{if(await DESK.install.state()==='available')$('install').hidden=false}catch(e){}return}
+  try{DESK.app.dock.setIcon(drawIcon()).catch(()=>{})}catch(e){}
+  $('webBox').style.display='none';$('deskBox').style.display='contents';
+  $('reload').textContent='持ち物を読み直す';$('root').value=ROOT.replace(/\//g,'\\');
+  let st='prompt';try{st=await DESK.permissions.state('full-access')}catch(e){}
+  if(st==='granted'){await reload(false);if($('romPick').hidden)$('news').textContent='';startWatch()}
+  else{$('reload').textContent='データを読み込む';msg(st==='denied'?'ファイルを読む許可がオフになっています。アプリの許可設定でオンにしてください。':'最初の一回だけ、ファイルを読む許可を求められます。ボタンを押してください。')}
+}
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  const r=(x,y,w,h,q)=>{g.beginPath();g.moveTo(x+q,y);g.arcTo(x+w,y,x+w,y+h,q);g.arcTo(x+w,y+h,x,y+h,q);g.arcTo(x,y+h,x,y,q);g.arcTo(x,y,x+w,y,q);g.closePath()};
+  const gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#24386e');gr.addColorStop(1,'#0b1530');r(8,8,240,240,48);g.fillStyle=gr;g.fill();
+  g.lineWidth=6;g.strokeStyle='#aeb9d2';g.stroke();
+  const pts=[[56,72],[112,112],[160,150],[204,190]];
+  g.strokeStyle='#e8c36a';g.lineWidth=10;g.lineCap='round';g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();
+  pts.forEach(([x,y],i)=>{g.beginPath();g.arc(x,y,i===3?24:18,0,7);g.fillStyle=i===3?'#e8c36a':'#4f7cf0';g.fill();g.lineWidth=5;g.strokeStyle='#eef2fa';g.stroke()});
+  return c.toDataURL('image/png')}
+
+/* ---- character names (config) ---- */
+async function loadCfgDisk(){
+  let saved=null;try{saved=localStorage.getItem('st-cfgpath')}catch(e){}
+  for(const p of saved?[saved]:CFGDEF){
+    try{const t=await DESK.fs.readFile(p,'utf8');applyCfg(JSON.parse(t));CFGPATH=p;$('cfgMsg').textContent='';return true}
+    catch(e){if(!/^ENOENT/.test(e.message)){CFGPATH=p;$('cfgMsg').textContent=`設定ファイルを読めませんでした（${e.message}）`;return false}}}
+  CFGPATH=saved||CFGDEF[0];return false}
+function cfgRows(){
+  const ids=Object.keys(SRC).sort();
+  $('cfgRows').innerHTML=ids.length?ids.map(k=>`<label><code>${esc(k)}</code><input data-id="${esc(k.toLowerCase())}" data-orig="${esc(cname(k))}" value="${esc(cname(k))}" placeholder="名前" maxlength="30"></label>`).join(''):'<p class="note">フォルダを読み込むと、キャラIDがここに並びます。</p>';
+  if(DESK?.fs){$('cfgPathWrap').hidden=false;$('cfgPath').value=(CFGPATH||CFGDEF[0]).replace(/\//g,'\\')}}
+async function saveCfg(over){
+  let note='このアプリ内に保存しました。';
+  if(DESK?.fs){CFGPATH=$('cfgPath').value.trim().replace(/\\/g,'/')||CFGDEF[0];try{localStorage.setItem('st-cfgpath',CFGPATH)}catch(e){}}
+  // ファイルが読めればファイルの中身、読めなければアプリ内の記録が土台。読み込んだ設定ファイル（over）はその上に重ねる
+  let base=CFG.characters;if(DESK?.fs){try{base=JSON.parse(await DESK.fs.readFile(CFGPATH,'utf8'))?.characters||{}}catch(e){}}
+  const ch={};for(const[k,v]of Object.entries({...base,...(over||{})}))if(typeof v==='string'&&v.trim())ch[k.toLowerCase()]=v.trim();
+  // 画面で書き換えた欄だけを反映する
+  for(const i of $('cfgRows').querySelectorAll('input[data-id]')){const v=i.value.trim();if(v===(i.dataset.orig||''))continue;if(v)ch[i.dataset.id]=v;else delete ch[i.dataset.id]}
+  applyCfg({characters:ch});
+  if(DESK?.fs){
+    try{const dir=CFGPATH.replace(/\/[^/]+$/,'');await DESK.fs.mkdir(dir,{recursive:true});await DESK.fs.writeFile(CFGPATH,JSON.stringify(CFG,null,2)+'\n','utf8');note=`設定ファイルに保存しました（${CFGPATH.replace(/\//g,'\\')}）。`}
+    catch(e){note=`設定ファイルに書けませんでした（${e.message}）。このアプリ内には保存しました。`}}
+  const cur=$('char').value;fillChars();if(SRC[cur])$('char').value=cur;if(C&&C.id!=='sample')document.title=`ストレージ逆引き - ${cname(C.id)||C.id}`;
+  $('cfgMsg').textContent=note}
+
+/* ---- analysis ---- */
+function analyze(c){
+  c.bags=c.bags.map(it=>it&&it.map(x=>typeof x==='number'?{id:x,slot:0}:x));
+  c.where={};c.copies={};c.bags.forEach((it,b)=>{if(it)for(const x of it){(c.where[x.id]??=new Set()).add(b);(c.copies[x.id]??=[]).push({bag:b,slot:x.slot})}});
+  c.setsOf={};c.macOf={};c.equipMac={};c.copySets={};c.loose={};
+  const add=(m,no,k)=>m.set(no,(m.get(no)||[]).concat(k));
+  for(const s of c.sets){
+    s.res=s.gear.map(g=>{const w=c.where[g.id];const st=w?.has(g.bag)?'ok':w?.size?'warn':'bad';add(c.setsOf[g.id]??=new Map(),s.no,g.k);
+      const cps=c.copies[g.id]||[];if(cps.length>1){const hit=cps.find(x=>x.bag===g.bag&&x.slot===g.slot);if(hit)add(c.copySets[`${hit.bag}:${hit.slot}`]??=new Map(),s.no,g.k);else add(c.loose[g.id]??=new Map(),s.no,g.k)}
+      return {...g,st,now:w?[...w]:[]}});
+    s.st=s.res.some(r=>r.st==='bad')?'bad':s.res.some(r=>r.st==='warn')?'warn':'ok'}
+  const owned=Object.keys(c.where).map(Number).filter(id=>N[id]&&N[id].length>=2).sort((a,b)=>N[b].length-N[a].length);
+  for(const m of c.macros)m.lines.forEach((ln,i)=>{
+    const off=/^\s*\/\//.test(ln.text);
+    for(const r of ln.text.matchAll(/\/(equipset|lockstyleset)\s+(\d+)/gi))(c.macOf[+r[2]]??=[]).push({m,i,off});
+    const found=new Set(ln.ids);let rest=/^\s*\/{1,2}(equip|item)\s/i.test(ln.text)?norm(ln.text.replace(/〔[^〕]*〕\S*/g,' ')):'';
+    for(const id of owned){const n=norm(N[id]);if(rest.includes(n)){found.add(id);rest=rest.split(n).join(' ')}}
+    for(const id of found)(c.equipMac[id]??=[]).push({m,i,off})});
+  c.state=id=>{const s=c.setsOf[id]?.size||0,act=(c.equipMac[id]||[]).filter(x=>!x.off).length,off=(c.equipMac[id]||[]).filter(x=>x.off).length;return {s,act,off,mac:act+off,used:s>0||act+off>0}};
+  c.multi=id=>(c.copies[id]?.length||0)>1;
+  c.cstate=(id,bag,slot)=>{const t=c.state(id);if(!c.multi(id)||slot==null)return {...t,lo:0,n:1};
+    const s=c.copySets[`${bag}:${slot}`]?.size||0,lo=c.loose[id]?.size||0;return {...t,s,lo,n:c.copies[id].length,used:s>0||t.mac>0||lo>0}};
+}
+async function pick(id,keep){$('msg').textContent='読み込み中…';
+  try{chars[id]??=await buildChar(id)}catch(e){$('msg').textContent=`読み込めませんでした（${e.message}）`;return}
+  C=chars[id];document.title=`ストレージ逆引き - ${cname(id)||id}`;try{localStorage.setItem('st-char',id)}catch(e){}analyze(C);
+  $('msg').textContent='';$('dates').textContent=C.bagDate?`持ち物の記録：${hm(C.bagDate)}`:'';
+  ensureIcons();
+  if(keep&&sel.bag!=null&&C.bags[sel.bag]){if(sel.item!=null&&((!C.where[sel.item]&&!C.setsOf[sel.item])||(sel.slot!=null&&!C.bags[sel.bag].some(x=>x.id===sel.item&&x.slot===sel.slot)))){sel.item=null;sel.slot=null;sel.set=null;sel.mac=null}render();return}
+  sel={bag:ORDER.find(b=>C.bags[b]?.length&&b!==0)??0,item:null,slot:null,set:null,mac:null};go(1);render()}
+
+/* ---- render ---- */
+const row=(attr,t,badge,s,cls='')=>`<button class="row ${cls}" ${attr}><span class="t">${t}</span>${badge||''}${s?`<span class="s">${s}</span>`:''}</button>`;
+function render(){if(!C)return;r1();r2();r3();r4();crumb()}
+function entries(b){const it=C.bags[b]||[],seen=new Set(),out=[];
+  for(const x of it){if(C.multi(x.id))out.push({id:x.id,slot:x.slot});else if(!seen.has(x.id)){seen.add(x.id);out.push({id:x.id,slot:null})}}
+  return out.map(e=>({...e,t:C.cstate(e.id,b,e.slot)}))}
+function r1(){
+  const rows=[`<div class="sec">着替えられる場所</div>`];let sep=false;
+  for(const b of ORDER){const it=C.bags[b];if(!it)continue;
+    if(!WEAR.has(b)&&!sep){rows.push(`<div class="sec">それ以外</div>`);sep=true}
+    const eq=entries(b).filter(e=>isEq(e.id)),un=eq.filter(e=>!e.t.used).length;
+    rows.push(row(`data-bag="${b}"`,esc(BAGS[b]),`<span class="badge ${it.length?'':'z'}">${it.length}</span>`,eq.length?`装備品${eq.length}・未使用${un}`:'',b===sel.bag?'sel':''))}
+  $('b1').innerHTML=rows.join('')}
+function r2(){
+  const b=sel.bag,it=C.bags[b]||[];$('h2').textContent=BAGS[b]??'アイテム';
+  const q=$('q').value.trim();let list=entries(b);
+  if($('eqOnly').checked)list=list.filter(e=>isEq(e.id));
+  if($('unOnly').checked)list=list.filter(e=>!e.t.used);
+  if(q)list=list.filter(e=>nm(e.id).includes(q));
+  const mode=$('sortSel').value,sc=e=>e.t.s*10+e.t.mac+(e.t.lo?1:0);
+  if(mode==='use')list.sort((a,b)=>sc(b)-sc(a)||nm(a.id).localeCompare(nm(b.id),'ja')||(a.slot??0)-(b.slot??0));
+  else if(mode==='name')list.sort((a,b)=>nm(a.id).localeCompare(nm(b.id),'ja')||(a.slot??0)-(b.slot??0));
+  $('b2').innerHTML=list.length?list.map(({id,slot,t})=>{
+    const lab=t.s||t.mac?[t.s?`セット${t.s}`:'',t.mac?`マクロ${t.mac}`:''].filter(Boolean).join('・'):t.lo?'特定不可':'未使用';
+    const sub=[slot!=null?`同名品 全${t.n}個のうち・位置${slot}`:'',t.lo&&slot!=null?`位置不明のセット${t.lo}`:'',t.off?`うち無効行（//） ${t.off}`:''].filter(Boolean).join('・');
+    const on=id===sel.item&&(slot??null)===(sel.slot??null);
+    return row(`data-item="${id}"${slot!=null?` data-slot="${slot}"`:''}`,ic(id)+esc(nm(id))+(slot!=null?` <span class="pos">#${slot}</span>`:''),`<span class="badge ${t.s?'':t.mac?'m':t.lo?'w':'z'}">${lab}</span>`,sub,(on?'sel ':'')+(t.used?'':'dim'))}).join(''):'<p class="empty">該当するアイテムはありません。</p>'}
+function r3(){
+  const id=sel.item;if(id==null){$('h3').textContent='装備セット';$('p3').textContent='アイテムを選ぶと、使っているセットが出ます';$('b3').innerHTML='';return}
+  const cp=sel.slot!=null&&C.multi(id);
+  $('h3').innerHTML=ic(id)+esc(nm(id)+(cp?` #${sel.slot}`:''));const m=cp?C.copySets[`${sel.bag}:${sel.slot}`]:C.setsOf[id];const em=C.equipMac[id]||[];
+  const w=cp?C.copies[id].map(x=>`${BAGS[x.bag]}#${x.slot}`).join('、'):[...(C.where[id]||[])].map(b=>BAGS[b]).join('、');
+  const t=C.cstate(id,sel.bag,cp?sel.slot:null);$('p3').textContent=(cp?`${BAGS[sel.bag]}の位置${sel.slot}の1個（同名品 全${t.n}個：${w}）　`:'')+`${t.s||t.mac?`使用中（セット${t.s}・マクロ${t.mac}${t.off?`、うち無効行${t.off}`:''}）`:t.lo?'どのセットで使っているか特定できません':'未使用'}`+(cp?'':`　所持：${w||'なし'}`);
+  const setRow=([no,ks])=>{const s=C.sets[no-1],mc=(C.macOf[no]||[]).length;
+    return row(`data-set="${no}"`,`<span class="dot ${s.st}"></span>${no}　${esc(s.name)}`,`<span class="badge ${mc?'m':'z'}">${mc?`マクロ${mc}`:'マクロなし'}</span>`,ks.map(k=>SLOTS[k]).join('・'),no===sel.set?'sel':'')};
+  let h=m?.size?[...m].sort((a,b)=>a[0]-b[0]).map(setRow).join(''):`<p class="empty">${cp?'この1個を指しているセットはありません。':'どの装備セットにも使われていません。'}</p>`;
+  if(cp&&C.loose[id]?.size)h+=`<div class="sec">同名品のどれか（登録後に位置が変わったため特定できないセット）</div>`+[...C.loose[id]].sort((a,b)=>a[0]-b[0]).map(setRow).join('');
+  if(em.length)h+=`<div class="sec">マクロで直接指定${cp?'（名前で指定しているので同名品すべてに該当）':''}</div>`+em.map((x,k)=>row(`data-mac="${k}"`,`${esc(x.m.name||'（名前なし）')}`,`<span class="badge m">${x.off?'マクロ・無効行':'マクロ'}</span>`,`ブック${x.m.book}${x.m.bookName?'「'+esc(x.m.bookName)+'」':''} ${x.m.page}ページ ${x.m.key}`,sel.mac===k?'sel':'')).join('');
+  $('b3').innerHTML=h}
+function macHtml(m,hl){return `<div class="mac"><div class="w">ブック${m.book}${m.bookName?'「'+esc(m.bookName)+'」':''}　${m.page}ページ　${m.key}</div><div class="n">${esc(m.name||'（名前なし）')}</div><pre>${m.lines.map((l,i)=>{const t=(/^\s*\/\//.test(l.text)?'<span class="offtag">無効行</span>':'')+esc(l.text);return hl.includes(i)?`<mark>${t}</mark>`:t}).join('\n')}</pre></div>`}
+function r4(){
+  if(sel.mac!=null){const x=(C.equipMac[sel.item]||[])[sel.mac];if(x){$('h4').textContent='マクロ';$('p4').textContent=x.off?'このマクロで直接指定しています（// で始まる無効行）':'このマクロで直接指定しています';$('b4').innerHTML=macHtml(x.m,[x.i]);return}}
+  const no=sel.set;if(no==null){$('h4').textContent='マクロ';$('p4').textContent='セットを選ぶと、呼んでいるマクロが出ます';$('b4').innerHTML='';return}
+  const s=C.sets[no-1],mac=C.macOf[no]||[];$('h4').textContent=`セット${no}　${s.name}`;
+  const act=mac.filter(x=>!x.off);
+  $('p4').textContent=mac.length?`${mac.length}か所のマクロから呼ばれています`+(mac.length>act.length?`（うち無効行 ${mac.length-act.length}）`:''):'このセットを呼ぶマクロはありません';
+  const grp=new Map();for(const x of mac){if(!grp.has(x.m))grp.set(x.m,[]);grp.get(x.m).push(x.i)}
+  const lab={ok:'',warn:'場所が変わっています',bad:'見つかりません'};
+  $('b4').innerHTML=[...grp].map(([m,i])=>macHtml(m,i)).join('')+
+   `<div class="sec">このセットの中身</div><table class="gear">${s.res.map(r=>`<tr class="${r.id===sel.item&&(sel.slot==null||(r.bag===sel.bag&&r.slot===sel.slot))?'me':''}"><td>${SLOTS[r.k]}</td><td><span class="gi">${ic(r.id)}<span>${esc(nm(r.id))}</span></span><span class="w">${r.now.length?r.now.map(b=>BAGS[b]).join('、'):''}</span>${r.st!=='ok'?` <span class="${r.st}">${lab[r.st]}</span>`:''}</td></tr>`).join('')}</table>`}
+function go(n){step=n;for(let i=1;i<=4;i++)$('c'+i).classList.toggle('show',i===n);if(matchMedia('(max-width:900px)').matches)$('crumb').scrollIntoView({block:'start'})}
+function crumb(){const p=[[1,'ストレージ']];if(sel.bag!=null)p.push([2,BAGS[sel.bag]]);if(sel.item!=null)p.push([3,nm(sel.item)+(sel.slot!=null&&C.multi(sel.item)?` #${sel.slot}`:'')]);if(sel.mac!=null)p.push([4,'マクロ']);else if(sel.set!=null)p.push([4,'セット'+sel.set]);
+  $('crumb').innerHTML=p.map(([n,t])=>`<button data-step="${n}" ${n===step?'aria-current="step"':''}>${esc(t)}</button>`).join('›')}
+
+/* ---- events ---- */
+$('fdir').addEventListener('change',async e=>{const list=[...e.target.files];e.target.value='';
+  if(DESK?.fs){try{if(await loadRom(listGetter(list),msg)){$('romPick').hidden=true;$('news').textContent='';await reload(false)}else msg('FTABLE.DAT が見つかりません。FINAL FANTASY XI フォルダを選んでください。')}catch(x){msg(`ゲームデータを読めませんでした（${x.message}）`)}}
+  else load(list)});
+const d=$('drop');
+d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});
+d.addEventListener('dragleave',()=>d.classList.remove('over'));
+d.addEventListener('drop',async e=>{e.preventDefault();d.classList.remove('over');const out=[];
+  const walk=async(en,path)=>{if(en.isFile){const f=await new Promise(r=>en.file(r));Object.defineProperty(f,'webkitRelativePath',{value:path+f.name});out.push(f)}
+    else if(en.isDirectory){const rd=en.createReader();let b;do{b=await new Promise(r=>rd.readEntries(r));for(const c of b)await walk(c,path+en.name+'/')}while(b.length)}};
+  for(const it of [...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean))await walk(it,'');load(out)});
+$('char').addEventListener('change',e=>pick(e.target.value));
+$('cfgSave').addEventListener('click',saveCfg);
+$('cfgFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const o=JSON.parse(await f.text());applyCfg(o);cfgRows();if(DESK?.fs)await saveCfg(CFG.characters);else{const cur=$('char').value;if(Object.keys(SRC).length){fillChars();if(SRC[cur])$('char').value=cur}$('cfgMsg').textContent='設定ファイルを読み込みました。'}}
+  catch(x){$('cfgMsg').textContent='設定ファイルの形式が正しくありません。'}});
+$('cfgCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(CFG,null,2));$('cfgMsg').textContent='設定の中身をコピーしました。メモ帳などに貼り付けて config.json として保存できます。'}catch(e){$('cfgMsg').textContent='コピーできませんでした。'}});
+$('reload').addEventListener('click',async()=>{await reload(false);startWatch()});
+$('root').addEventListener('change',e=>{ROOT=e.target.value.trim().replace(/\\/g,'/').replace(/\/+USER\/*$/i,'')||DEFROOT;try{localStorage.setItem('st-root2',ROOT)}catch(x){}reload(false)});
+$('watch').addEventListener('change',startWatch);
+$('install').addEventListener('click',()=>DESK?.install.request().catch(()=>{}));
+$('b1').addEventListener('click',e=>{const r=e.target.closest('[data-bag]');if(!r)return;sel={bag:+r.dataset.bag,item:null,slot:null,set:null,mac:null};$('q').value='';go(2);render()});
+$('b2').addEventListener('click',e=>{const r=e.target.closest('[data-item]');if(!r)return;sel.item=+r.dataset.item;sel.slot=r.dataset.slot!=null?+r.dataset.slot:null;sel.set=null;sel.mac=null;go(3);render()});
+$('b3').addEventListener('click',e=>{const r=e.target.closest('[data-set],[data-mac]');if(!r)return;if(r.dataset.mac!=null){sel.mac=+r.dataset.mac;sel.set=null}else{sel.set=+r.dataset.set;sel.mac=null}go(4);render()});
+$('crumb').addEventListener('click',e=>{const b=e.target.closest('[data-step]');if(b){go(+b.dataset.step);crumb()}});
+for(const id of ['eqOnly','unOnly'])$(id).addEventListener('change',r2);
+try{const v=localStorage.getItem('st-sort');if(v)$('sortSel').value=v}catch(e){}
+$('sortSel').addEventListener('change',e=>{try{localStorage.setItem('st-sort',e.target.value)}catch(x){}r2()});
+$('q').addEventListener('input',r2);
+
+/* ---- sample until a folder is loaded ---- */
+(async()=>{const cc=readCache();if(cc)setNames(cc.n,cc.e,cc.a);cfgRows();
+  await initDesktop();if(C)return;
+  if(!Object.keys(N).length)setNames({22005:'バロアーワンド',25624:'忌まれた頭衣',23757:'サクパタヘルム',26263:'ビスシアスマント',28415:'エスカンストーン'},[22005,25624,23757,26263,28415],{});
+  const S=(no,name,g)=>({no,name,gear:g.map(([k,bag,id])=>({k,bag,id}))});
+  const sets=[S(1,'sch001',[[0,8,22005],[4,16,25624],[5,16,23757]]),S(2,'schnm002',[[0,8,22005],[5,16,23757],[15,16,26263]]),S(3,'schws003',[[5,10,23757],[15,16,26263],[11,8,28415]])];
+  for(let n=4;n<=200;n++)sets.push(S(n,'',[]));
+  const mk=(page,key,name,lines)=>({book:1,bookName:'SCH',page,key,name,lines:lines.map(text=>({text,ids:[]}))});
+  chars={sample:{id:'sample',sets,bags:[[],null,null,null,null,null,null,null,[22005],null,null,null,null,null,null,null,[25624,23757,26263]],
+    macros:[mk(1,'Ctrl+1','精霊',['/equipset 1','/ma ストーンV <t>','/wait 3','/equipset 2']),mk(1,'Ctrl+2','待機',['/equipset 2'])],bagDate:0}};
+  C=chars.sample;analyze(C);sel={bag:16,item:23757,slot:null,set:null,mac:null};render();
+  if(!$('msg').textContent)msg('いまはサンプルを表示中です。上のボタンから FINAL FANTASY XI フォルダを読み込んでください。');
+})();
+}
+</script>
+</body>
+</html>
