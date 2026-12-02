@@ -86,6 +86,11 @@ img.ic{background:light-dark(transparent,#c3cce0)}
 .stats b{font-variant-numeric:tabular-nums}
 .snote{padding:2px 14px;font-size:12px;color:var(--mute)}.snote .over{color:var(--bad);font-weight:700}
 .slist{margin:2px 0 8px;padding:0 14px 0 30px;font-size:12px;color:var(--mute)}
+.augb{margin-left:6px;font:700 11px "Noto Sans JP";padding:1px 8px;border-radius:10px;border:1px solid var(--edge);background:var(--win2);color:var(--ink);cursor:pointer;vertical-align:1px}
+.augb.on{background:var(--gold);border-color:var(--gold);color:light-dark(#fff,#1a1200)}
+.augt{font-size:12px;color:var(--gold);margin-top:2px;white-space:pre-wrap}
+.auge{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.auge input{flex:1 1 100%;font:14px "Noto Sans JP";min-height:34px;padding:0 8px;border-radius:6px;border:1px solid var(--edge);background:var(--win2);color:var(--ink)}
+.auge button{font:700 12px "Noto Sans JP";padding:4px 10px;border-radius:6px;border:1px solid var(--edge);background:var(--win2);color:var(--ink);cursor:pointer}.auge button.pri{background:var(--on);border-color:var(--on);color:#fff}
 .gear .w{color:var(--mute)}.gear .bad{color:var(--bad);font-weight:700}.gear .warn{color:var(--warn)}
 details.cfg{width:100%;border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 .cfgrows{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin:8px 0}
@@ -121,7 +126,7 @@ details.foot{margin-top:16px;padding:12px 16px}summary{cursor:pointer;font-weigh
       <p class="note">USER フォルダの中のキャラID（英数字のフォルダ名）ごとに、表示する名前を付けられます。名前は設定ファイル（config.json）に保存されます。</p>
       <div id="cfgRows" class="cfgrows"></div>
       <label class="note cfgpath" id="cfgPathWrap" hidden>設定ファイルの場所 <input type="search" id="cfgPath" aria-label="設定ファイルの場所"></label>
-      <div class="cfgtools"><button class="btn pri" id="cfgSave">保存</button><label class="btn" for="cfgFile">設定ファイルを読み込む</label><input type="file" id="cfgFile" accept=".json,application/json"><button class="btn" id="cfgCopy">設定の中身をコピー</button></div>
+      <div class="cfgtools"><button class="btn pri" id="cfgSave">保存</button><label class="btn" for="cfgFile">設定ファイルを読み込む</label><input type="file" id="cfgFile" accept=".json,application/json"><button class="btn" id="cfgCopy">設定の中身をコピー</button><button class="btn" id="augExp">オーグメントを書き出す</button><label class="btn" for="augFile">オーグメントを読み込む</label><input type="file" id="augFile" accept=".json,application/json"></div>
       <p class="note" id="cfgMsg" aria-live="polite"></p>
     </details>
     <div class="meta"><span id="msg" aria-live="polite"></span><label style="margin-left:auto">画面の色 <select id="theme" aria-label="画面の色"><option value="">自動（PCの設定に合わせる）</option><option value="light">明るい</option><option value="dark">暗い</option><option value="ff">FF風（青いウィンドウ）</option></select></label></div>
@@ -293,9 +298,12 @@ function statsHtml(s){
   if(s.res.some(r=>DESC[r.id]==null&&LOC[r.id]))return '<div class="sec">性能の合計（素の値）</div><p class="empty">読み込み中…</p>';
   const sum=new Map(),pet=new Map(),cond=[],flags=[];
   const add=(m,k,x)=>{const key=k+'|'+x.unit,o=m.get(key)||{name:k,unit:x.unit,val:0};o.val+=x.val;m.set(key,o)};
-  for(const r of s.res){const p=parseStats(DESC[r.id]||'');for(const x of p.main)add(sum,x.name,x);for(const x of p.pet)add(pet,x.who+'：'+x.name,x);
-    for(const c of p.cond)cond.push(`${nm(r.id)}：${c}`);for(const f of p.flags)flags.push(`${nm(r.id)}：${f}`)}
-  if(!sum.size&&!pet.size&&!cond.length&&!flags.length)return '';
+  let na=0;const feed=(src,label)=>{const p=parseStats(src);for(const x of p.main)add(sum,x.name,x);for(const x of p.pet)add(pet,x.who+'：'+x.name,x);
+    for(const c of p.cond)cond.push(`${label}：${c}`);for(const f of p.flags)flags.push(`${label}：${f}`)};
+  for(const r of s.res){const a=augOf(r);if(a)na++;if(DESC[r.id])feed(DESC[r.id],nm(r.id));if(a)feed(a,nm(r.id))}
+  const sa=setAugOf(s.no);if(sa)feed(sa,'セット全体');
+  const head=setAugHtml(s);
+  if(!sum.size&&!pet.size&&!cond.length&&!flags.length)return head?`<div class="sec">性能の合計（素の値）</div>${head}`:'';
   const rank=o=>{const i=SORDER.indexOf(o.name);return i<0?999:i};
   const fmt=o=>o.name==='防'?String(o.val):(o.val>0?'+':'')+o.val+o.unit;
   const grid=m=>`<div class="stats">${[...m.values()].sort((a,b)=>rank(a)-rank(b)).map(o=>`<div><span>${esc(o.name)}</span><b>${fmt(o)}</b></div>`).join('')}</div>`;
@@ -304,7 +312,8 @@ function statsHtml(s){
   const dt=g('被ダメージ'),pd=g('被物理ダメージ'),md=g('被魔法ダメージ');
   if(dt||pd)notes.push(`物理：被ダメージ＋被物理ダメージ ${dt+pd}%（上限-50%${dt+pd<-50?'、<span class="over">超過</span>':''}）`);
   if(dt||md)notes.push(`魔法：被ダメージ＋被魔法ダメージ ${dt+md}%（上限-50%${dt+md<-50?'、<span class="over">超過</span>':''}）`);
-  return `<div class="sec">性能の合計（素の値）</div><p class="snote">オーグメント・セット効果・隠し効果・条件付きの効果は入っていません。武器のD値と隔は足していません。</p>`+
+  return (na||sa?`<div class="sec">性能の合計（オーグメント込み）</div><p class="snote">入力したオーグメント（${[na?`${na}部位`:'',sa?'セット全体':''].filter(Boolean).join('＋')}）を足しています。セット効果・隠し効果・条件付きの効果は入っていません。武器のD値と隔は足していません。</p>`
+    :`<div class="sec">性能の合計（素の値）</div><p class="snote">オーグメント・セット効果・隠し効果・条件付きの効果は入っていません。武器のD値と隔は足していません。</p>`)+head+
     (sum.size?grid(sum):'')+notes.map(t=>`<p class="snote">${t}</p>`).join('')+
     (pet.size?`<div class="sec">ペット・召喚獣などへの効果</div>${grid(pet)}`:'')+
     (flags.length?`<div class="sec">数値のない効果</div><ul class="slist">${flags.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'')+
@@ -374,7 +383,7 @@ async function reload(auto){
   try{await loadRom(diskGetter(),msg);$('romPick').hidden=true}
   catch(e){const c=readCache();if(c){if(!Object.keys(N).length||C?.id==='sample')setNames(c.n,c.e,c.a)}else setNames({},[],{});
     $('romPick').hidden=false;$('news').textContent=`ゲームデータを直接読めませんでした（${e.message}）。「フォルダを選んでゲームデータを読む」から読み込めます。`}
-  await loadCfgDisk();
+  await loadCfgDisk();await loadAugDisk();
   try{await fromDisk()}catch(e){msg(`USERフォルダを読めませんでした（${e.message}）。場所を確かめてください。`);return}
   if(oldRom!==ROMSTAMP)chars={};
   chars={};if(!fillChars())return;if(cur&&SRC[cur])$('char').value=cur;
@@ -404,6 +413,25 @@ function drawIcon(){const c=document.createElement('canvas');c.width=c.height=25
   pts.forEach(([x,y],i)=>{g.beginPath();g.arc(x,y,i===3?24:18,0,7);g.fillStyle=i===3?'#e8c36a':'#4f7cf0';g.fill();g.lineWidth=5;g.strokeStyle='#eef2fa';g.stroke()});
   return c.toDataURL('image/png')}
 
+/* ---- augments（キャラごとの入力値）----
+   chars[キャラ][キー]：装備ごと。キーは、同名品が1個ならアイテムID、複数なら「ID@ストレージ:位置」（そのセットが指している1個）
+   sets[キャラ][セット番号]：セット全体に足す分 */
+let AUG={chars:{},sets:{}},AUGEDIT=null;
+const fixAug=a=>({chars:a?.chars||{},sets:a?.sets||{}});
+try{const a=JSON.parse(localStorage.getItem('st-aug')||'null');if(a)AUG=fixAug(a)}catch(e){}
+const ncopy=id=>C?.copies[id]?.length||0;
+const augKey=r=>ncopy(r.id)>1?`${r.id}@${r.bag}:${r.slot}`:String(r.id);
+const augOf=r=>AUG.chars[C?.id]?.[augKey(r)]||'';
+const setAugOf=no=>AUG.sets[C?.id]?.[no]||'';
+const augPath=()=>(CFGPATH||CFGDEF[0]).replace(/\/[^/]+$/,'')+'/augments.json';
+async function loadAugDisk(){if(!DESK?.fs)return;try{const a=JSON.parse(await DESK.fs.readFile(augPath(),'utf8'));if(a){AUG=fixAug(a);try{localStorage.setItem('st-aug',JSON.stringify(AUG))}catch(e){}}}catch(e){}}
+// changes = [[種類 'i'|'s', キャラ, キー, 文字（空なら削除）], ...]
+async function saveAug(changes){
+  // 保存の直前にファイルを読み直し、変えたものだけを反映する
+  if(DESK?.fs){try{const a=JSON.parse(await DESK.fs.readFile(augPath(),'utf8'));if(a)AUG=fixAug(a)}catch(e){}}
+  for(const[k,ch,key,text]of changes){const m=(k==='s'?AUG.sets:AUG.chars)[ch]??={};if(text)m[key]=text;else delete m[key]}
+  try{localStorage.setItem('st-aug',JSON.stringify(AUG))}catch(e){}
+  if(DESK?.fs){try{const p=augPath();await DESK.fs.mkdir(p.replace(/\/[^/]+$/,''),{recursive:true});await DESK.fs.writeFile(p,JSON.stringify(AUG,null,2)+'\n','utf8')}catch(e){msg(`オーグメントをファイルに保存できませんでした（${e.message}）。このアプリ内には保存しました。`)}}}
 /* ---- character names (config) ---- */
 async function loadCfgDisk(){
   let saved=null;try{saved=localStorage.getItem('st-cfgpath')}catch(e){}
@@ -506,8 +534,19 @@ function r2(){
     const sub=[slot!=null?`同名品 全${t.n}個のうち・位置${slot}`:'',t.lo&&slot!=null?`位置不明のセット${t.lo}`:'',t.off?`うち無効行（//） ${t.off}`:''].filter(Boolean).join('・');
     const on=id===sel.item&&(slot??null)===(sel.slot??null);
     return row(`data-item="${id}"${slot!=null?` data-slot="${slot}"`:''}`,ic(id)+esc(nm(id))+(slot!=null?` <span class="pos">#${slot}</span>`:''),`<span class="badge ${t.s?'':t.mac?'m':t.lo?'w':'z'}">${lab}</span>`,sub,(on?'sel ':'')+(t.used?'':'dim'))}).join(''):'<p class="empty">該当するアイテムはありません。</p>'}
+const AUGPH='例：DEX+20 命中+30 ダブルアタック+10%';
+const augEditor=(ek,val)=>`<div class="auge"><input id="augIn" value="${esc(val)}" placeholder="${AUGPH}" aria-label="オーグメント"><button class="pri" data-augsave="${esc(ek)}">保存</button>${val?`<button data-augdel="${esc(ek)}">消す</button>`:''}<button data-augcancel>やめる</button></div>`;
+const canAug=r=>C&&C.id!=='sample'&&isEq(r.id)&&(ncopy(r.id)>0||augOf(r));
+function augCell(r){if(!canAug(r))return '';const a=augOf(r),ek='i|'+augKey(r),multi=ncopy(r.id)>1;
+  const where=multi?`<div class="augt" style="color:var(--mute)">同名品が${ncopy(r.id)}個あります。このセットが指している「${BAGS[r.bag]??'?'} #${r.slot}」の1個に付けます（並びが変わったら付け直してください）</div>`:'';
+  if(AUGEDIT===ek)return augEditor(ek,a)+where;
+  return a?`<div class="augt">${esc(a)}</div>`:''}
+function augBtn(r){if(!canAug(r))return '';const a=augOf(r);return `<button class="augb${a?' on':''}" data-aug="${esc('i|'+augKey(r))}" title="オーグメントを入力">${a?'オーグ✎':'オーグ＋'}</button>`}
+function setAugHtml(s){if(!C||C.id==='sample')return '';const ek='s|'+s.no,a=setAugOf(s.no);
+  if(AUGEDIT===ek)return `<p class="snote">セット全体に足すオーグメント（どの部位か分けずにまとめて入力）</p><div style="padding:0 14px">${augEditor(ek,a)}</div>`;
+  return `<p class="snote">セット全体に足す分：${a?`<span style="color:var(--gold)">${esc(a)}</span>`:'なし'} <button class="augb${a?' on':''}" data-aug="${esc(ek)}">${a?'セット✎':'セットに足す＋'}</button></p>`}
 function gearTable(s){const lab={ok:'',warn:'場所が変わっています',bad:'見つかりません'};
-  return `<table class="gear">${s.res.map(r=>`<tr class="${r.id===sel.item&&(sel.slot==null||(r.bag===sel.bag&&r.slot===sel.slot))?'me':''}"><td>${SLOTS[r.k]}</td><td><span class="gi">${ic(r.id)}<span>${esc(nm(r.id))}</span></span><span class="w">${r.now.length?r.now.map(b=>BAGS[b]).join('、'):''}</span>${r.st!=='ok'?` <span class="${r.st}">${lab[r.st]}</span>`:''}</td></tr>`).join('')}</table>`}
+  return `<table class="gear">${s.res.map(r=>`<tr class="${r.id===sel.item&&(sel.slot==null||(r.bag===sel.bag&&r.slot===sel.slot))?'me':''}"><td>${SLOTS[r.k]}</td><td><span class="gi">${ic(r.id)}<span>${esc(nm(r.id))}</span>${augBtn(r)}</span><span class="w">${r.now.length?r.now.map(b=>BAGS[b]).join('、'):''}</span>${r.st!=='ok'?` <span class="${r.st}">${lab[r.st]}</span>`:''}${augCell(r)}</td></tr>`).join('')}</table>`}
 function r3(){
   if(sel.bag===CHK){const s=sel.set!=null?C.sets[sel.set-1]:null;
     if(!s){$('h3').textContent='セットの中身';$('p3').textContent='セットを選ぶと、中身と足りない装備が出ます';$('b3').innerHTML='';return}
@@ -554,6 +593,24 @@ $('cfgSave').addEventListener('click',saveCfg);
 $('cfgFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   try{const o=JSON.parse(await f.text());applyCfg(o);cfgRows();if(DESK?.fs)await saveCfg(CFG.characters);else{const cur=$('char').value;if(Object.keys(SRC).length){fillChars();if(SRC[cur])$('char').value=cur}$('cfgMsg').textContent='設定ファイルを読み込みました。'}}
   catch(x){$('cfgMsg').textContent='設定ファイルの形式が正しくありません。'}});
+for(const box of ['b3','b4'])$(box).addEventListener('click',async e=>{
+  const b=e.target.closest('[data-aug],[data-augsave],[data-augdel],[data-augcancel]');if(!b)return;e.stopPropagation();
+  if(b.dataset.aug!=null){AUGEDIT=b.dataset.aug;render();const i=$('augIn');if(i){i.focus();i.select()}return}
+  if(b.dataset.augcancel!=null){AUGEDIT=null;render();return}
+  const ek=b.dataset.augsave??b.dataset.augdel,t=b.dataset.augsave!=null?($('augIn')?.value||'').replace(/\s+/g,' ').trim():'';
+  const kind=ek.slice(0,1),key=ek.slice(2);
+  AUGEDIT=null;await saveAug([[kind,C.id,key,t]]);render()});
+for(const box of ['b3','b4'])$(box).addEventListener('keydown',e=>{if(e.target.id==='augIn'){if(e.key==='Enter'){e.preventDefault();$(e.currentTarget.id).querySelector('[data-augsave]')?.click()}else if(e.key==='Escape'){AUGEDIT=null;render()}}});
+$('augExp').addEventListener('click',async()=>{const data=JSON.stringify(AUG,null,2);
+  // Claude のアプリ内では downloads の仕組みで保存、普通のブラウザではダウンロードリンクで保存
+  let dl=null;try{dl=window.claude?.use?await claude.use('downloads'):null}catch(e){}
+  if(dl){try{await dl.save({filename:'augments.json',data});$('cfgMsg').textContent='オーグメントを書き出しました。'}catch(e){$('cfgMsg').textContent='書き出しを取りやめました。'}return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download='augments.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('augFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const a=JSON.parse(await f.text());if(!a?.chars&&!a?.sets)throw 0;const ch=[];
+    for(const[k,src]of [['i',a.chars||{}],['s',a.sets||{}]])for(const[c,m]of Object.entries(src))for(const[key,t]of Object.entries(m))ch.push([k,c,key,String(t)]);
+    await saveAug(ch);$('cfgMsg').textContent='オーグメントを読み込みました。';render()}
+  catch(x){$('cfgMsg').textContent='オーグメントのファイルの形式が正しくありません。'}});
 $('cfgCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(JSON.stringify(CFG,null,2));$('cfgMsg').textContent='設定の中身をコピーしました。メモ帳などに貼り付けて config.json として保存できます。'}catch(e){$('cfgMsg').textContent='コピーできませんでした。'}});
 $('reload').addEventListener('click',async()=>{await reload(false);startWatch()});
 $('root').addEventListener('change',e=>{ROOT=e.target.value.trim().replace(/\\/g,'/').replace(/\/+USER\/*$/i,'')||DEFROOT;try{localStorage.setItem('st-root2',ROOT)}catch(x){}reload(false)});
